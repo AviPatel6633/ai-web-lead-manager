@@ -10,3 +10,14 @@ Thumbs.db
 .vscode/
 __pycache__/
 .venv/
+
+# Python extras
+*.pyc
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+*.egg-info/
+
+# Test coverage
+coverage/
+.coverage
