@@ -1,0 +1,123 @@
+import pytest
+from anthropic.types.beta import BetaMessage
+from fastapi.testclient import TestClient
+
+from app.llm import LLMError, LLMNotConfiguredError, get_llm_client, reply_text
+from app.main import app
+from app.prompts import SYSTEM_PROMPT
+from app.schemas import ChatMessage
+
+client = TestClient(app)
+
+
+class FakeLLM:
+    """Stands in for Claude so tests are fast, free and need no API key."""
+
+    def __init__(self, reply: str = "Hi! What can I help you with?", error: Exception | None = None):
+        self.reply = reply
+        self.error = error
+        self.calls: list[tuple[str, list[ChatMessage]]] = []
+
+    async def generate(self, system: str, messages: list[ChatMessage]) -> str:
+        self.calls.append((system, messages))
+        if self.error:
+            raise self.error
+        return self.reply
+
+
+@pytest.fixture
+def use_llm():
+    """Swap the real LLM client for a fake one during a test."""
+
+    def install(llm):
+        app.dependency_overrides[get_llm_client] = lambda: llm
+        return llm
+
+    yield install
+    app.dependency_overrides.clear()
+
+
+def say(content: str) -> dict:
+    return {"messages": [{"role": "user", "content": content}]}
+
+
+def claude_response(content: list[dict], stop_reason: str = "end_turn") -> BetaMessage:
+    return BetaMessage.model_validate({
+        "id": "msg_test",
+        "type": "message",
+        "role": "assistant",
+        "model": "claude-opus-5-5",
+        "content": content,
+        "stop_reason": stop_reason,
+        "usage": {"input_tokens": 1, "output_tokens": 1},
+    })
+
+
+def test_chat_returns_llm_reply(use_llm):
+    llm = use_llm(FakeLLM(reply="Hello there"))
+
+    response = client.post("/chat", json=say("Hi"))
+
+    assert response.status_code == 200
+    assert response.json() == {"reply": "Hello there"}
+    system, messages = llm.calls[0]
+    assert system == SYSTEM_PROMPT
+    assert messages == [ChatMessage(role="user", content="Hi")]
+
+
+def test_chat_rejects_empty_messages(use_llm):
+    use_llm(FakeLLM())
+
+    response = client.post("/chat", json={"messages": []})
+
+    assert response.status_code == 422
+
+
+@pytest.mark.parametrize("roles", [["assistant", "user"], ["user", "assistant"]])
+def test_chat_rejects_conversation_not_starting_and_ending_with_user(use_llm, roles):
+    use_llm(FakeLLM())
+
+    response = client.post(
+        "/chat",
+        json={"messages": [{"role": role, "content": "text"} for role in roles]},
+    )
+
+    assert response.status_code == 422
+
+
+def test_chat_returns_502_when_llm_fails(use_llm):
+    use_llm(FakeLLM(error=LLMError("boom")))
+
+    response = client.post("/chat", json=say("Hi"))
+
+    assert response.status_code == 502
+    assert response.json() == {"detail": "LLM request failed"}
+
+
+def test_chat_returns_503_when_llm_not_configured(use_llm):
+    use_llm(FakeLLM(error=LLMNotConfiguredError("bad key")))
+
+    response = client.post("/chat", json=say("Hi"))
+
+    assert response.status_code == 503
+    assert response.json() == {"detail": "LLM is not configured"}
+
+
+def test_reply_text_joins_text_blocks_and_skips_others():
+    response = claude_response([
+        {"type": "thinking", "thinking": "", "signature": "sig"},
+        {"type": "text", "text": "Hello "},
+        {"type": "text", "text": "there"},
+    ])
+
+    assert reply_text(response) == "Hello there"
+
+
+def test_reply_text_raises_on_refusal():
+    with pytest.raises(LLMError):
+        reply_text(claude_response([], stop_reason="refusal"))
+
+
+def test_reply_text_raises_on_empty_reply():
+    with pytest.raises(LLMError):
+        reply_text(claude_response([{"type": "text", "text": "  "}]))
