@@ -2,6 +2,27 @@
 
 This file provides guidance to Claude Code (claude.ai/code) when working with code in this repository.
 
+## How to work with me (learning mode)
+
+I'm learning Gen AI by building this project. I don't need to learn syntax,
+but I must understand the code and the Gen AI decisions.
+
+For every step:
+1. Before coding: explain in simple words what we're building and why.
+2. After coding: for each new or changed file, explain
+   - what the file does (2-3 lines)
+   - how it connects to other files
+   - the important parts (Gen AI parts in more detail: prompts,
+     messages, models, tokens, LLM output)
+   Skip obvious syntax.
+3. Tell me exactly what to test and what result to expect.
+4. Ask me 2-3 short questions to check I understood.
+   Don't move to the next step until I answer.
+5. If there's a Gen AI decision (prompt wording, model, limits),
+   give me your recommended option with a short hint/reason.
+   I'll cross-check it; wait for my OK before going ahead.
+6. At the end of the session, give me a 5-point summary of what I learned.
+
 ## Project
 
 AI Web Lead Manager: a lead qualification SaaS. A chatbot on a website talks to visitors, qualifies them, and turns each conversation into a structured lead summary for sales teams.
