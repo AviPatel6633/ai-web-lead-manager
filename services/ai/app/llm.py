@@ -34,9 +34,10 @@ def reply_text(response: BetaMessage) -> str:
 
 
 class ClaudeClient:
-    def __init__(self, api_key: str, model: str) -> None:
+    def __init__(self, api_key: str, model: str, max_tokens: int) -> None:
         self._client = anthropic.AsyncAnthropic(api_key=api_key)
         self._model = model
+        self._max_tokens = max_tokens
 
     async def generate(self, system: str, messages: list[ChatMessage]) -> str:
         fallback_options = {}
@@ -48,7 +49,7 @@ class ClaudeClient:
         try:
             response = await self._client.beta.messages.create(
                 model=self._model,
-                max_tokens=1024,
+                max_tokens=self._max_tokens,
                 system=system,
                 messages=to_claude_messages(messages),
                 # Chat replies are short; low effort keeps them fast and cheap.
@@ -73,4 +74,8 @@ def get_llm_client() -> LLMClient:
         raise LLMNotConfiguredError(f"unsupported LLM_PROVIDER: {settings.llm_provider!r}")
     if not settings.llm_api_key:
         raise LLMNotConfiguredError("LLM_API_KEY is not set")
-    return ClaudeClient(api_key=settings.llm_api_key, model=settings.llm_model)
+    return ClaudeClient(
+        api_key=settings.llm_api_key,
+        model=settings.llm_model,
+        max_tokens=settings.llm_max_tokens,
+    )
