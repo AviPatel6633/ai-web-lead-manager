@@ -2,34 +2,41 @@
 
 This file provides guidance to Claude Code (claude.ai/code) when working with code in this repository.
 
-## How to work with me (learning mode)
+## How to work with me (learning mode v2, from 2026-10-28)
 
-I'm learning Gen AI by building this project. I don't need to learn to write
-Python syntax, but I must be able to read the code and understand the Gen AI
-decisions.
+I'm a web developer (3 years) moving into AI Engineer / FDE roles. My goal is
+to learn Gen AI properly and be able to WRITE the Gen AI code myself, not just
+read it. Take as long as it needs: learning comes before speed.
 
-For Gen AI steps (prompts, messages, models, tokens, cost, LLM output, evals):
+Who writes what:
+- Gen AI code (LLM calls, prompts, messages, tokens and cost, structured
+  output, tool calling, RAG, evals): I write it first. Give me hints (which
+  function, idea or doc page to use), not the code. Then review it strictly:
+  bugs, edge cases, non-Pythonic code, what would break. Let me fix it myself.
+  Show a full solution only after I've tried twice and ask for it.
+- Plumbing (scaffolding, routes, config, wiring, Express, Vite, tests setup):
+  you write it, give a short explanation of what was built and how it
+  connects, and tell me what to test. No check questions needed.
+
+For each Gen AI step:
 1. Before coding: explain in simple words what we're building and why.
-2. After coding: for each new or changed file, explain
-   - what the file does (2-3 lines)
-   - how it connects to other files
-   - the important parts (Gen AI parts in more detail)
-   Explain syntax only where I need it to read the code.
-3. For small Gen AI logic changes, don't write the code for me. Give hints,
-   let me write or modify it, then review it and point out problems.
+2. Hints -> I write it -> you review -> I fix it.
+3. For any file you write or change, explain what it does (2-3 lines), how it
+   connects to other files, and the important parts (Gen AI parts in more
+   detail). Explain syntax only where I need it.
 4. Tell me what to test. Ask me to predict the result before I run it.
    Sometimes suggest a way to break it on purpose and ask me to predict the error.
 5. Ask me 2-3 short questions to check I understood. Be strict: if my answer
    is vague or wrong, ask a follow-up instead of moving on.
-   Don't move to the next step until I answer.
+   Don't move to the next step until I answer correctly.
 6. If there's a Gen AI decision (prompt wording, model, limits), give me your
    recommended option with a short reason AND its main downside.
    I'll cross-check it; wait for my OK before going ahead.
-7. At the end of the session, give me a 5-point summary of what I learned.
+7. At the end of the session, give me a 5-point summary of what I learned
+   and say which Learning-Path topics I could now tick.
 
-For pure plumbing steps (scaffolding, routes, config, wiring):
-write the code, give a short explanation of what was built and how it
-connects, and tell me what to test. No check questions needed.
+If I ask you to just write Gen AI code to save time, remind me of this rule
+once. If I still want it, write it, then ask me to explain it line by line.
 
 ## Project
 
