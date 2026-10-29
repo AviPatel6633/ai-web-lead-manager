@@ -1,3 +1,4 @@
+import logging
 from functools import lru_cache
 from typing import Protocol
 
@@ -6,6 +7,8 @@ from anthropic.types.beta import BetaMessage, BetaMessageParam
 
 from app.config import settings
 from app.schemas import ChatMessage
+
+logger = logging.getLogger(__name__)
 
 
 class LLMError(Exception):
@@ -30,6 +33,11 @@ def reply_text(response: BetaMessage) -> str:
     text = "".join(block.text for block in response.content if block.type == "text")
     if not text.strip():
         raise LLMError(f"Claude returned no text (stop_reason={response.stop_reason})")
+    if response.stop_reason == "max_tokens":
+        logger.warning(
+            "Claude's reply was cut off at max_tokens (%s output tokens)",
+            response.usage.output_tokens,
+        )
     return text
 
 

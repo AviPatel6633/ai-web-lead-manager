@@ -41,7 +41,9 @@ def say(content: str) -> dict:
     return {"messages": [{"role": "user", "content": content}]}
 
 
-def claude_response(content: list[dict], stop_reason: str = "end_turn") -> BetaMessage:
+def claude_response(
+    content: list[dict], stop_reason: str = "end_turn", output_tokens: int = 1
+) -> BetaMessage:
     return BetaMessage.model_validate({
         "id": "msg_test",
         "type": "message",
@@ -49,7 +51,7 @@ def claude_response(content: list[dict], stop_reason: str = "end_turn") -> BetaM
         "model": "claude-opus-5-5",
         "content": content,
         "stop_reason": stop_reason,
-        "usage": {"input_tokens": 1, "output_tokens": 1},
+        "usage": {"input_tokens": 1, "output_tokens": output_tokens},
     })
 
 
@@ -121,3 +123,21 @@ def test_reply_text_raises_on_refusal():
 def test_reply_text_raises_on_empty_reply():
     with pytest.raises(LLMError):
         reply_text(claude_response([{"type": "text", "text": "  "}]))
+
+
+def test_reply_text_returns_partial_reply_and_warns_when_cut_off(caplog):
+    response = claude_response(
+        [{"type": "text", "text": "Our Starter plan costs"}],
+        stop_reason="max_tokens",
+        output_tokens=20,
+    )
+
+    assert reply_text(response) == "Our Starter plan costs"
+    assert "cut off at max_tokens (20 output tokens)" in caplog.text
+    assert caplog.records[0].levelname == "WARNING"
+
+
+def test_reply_text_does_not_warn_on_normal_reply(caplog):
+    reply_text(claude_response([{"type": "text", "text": "Hi"}]))
+
+    assert caplog.records == []

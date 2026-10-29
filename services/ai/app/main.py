@@ -8,6 +8,8 @@ from app.llm import LLMClient, LLMError, LLMNotConfiguredError, get_llm_client
 from app.prompts import SYSTEM_PROMPT
 from app.schemas import ChatRequest, ChatResponse
 
+# Uvicorn only sets up its own loggers; this gives our app.* loggers output too.
+logging.basicConfig(level=logging.INFO, format="%(levelname)s:     %(name)s: %(message)s")
 logger = logging.getLogger(__name__)
 
 app = FastAPI(title="AI Web Lead Manager - AI service")
