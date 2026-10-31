@@ -26,17 +26,27 @@ For each Gen AI step:
    detail). Explain syntax only where I need it.
 4. Tell me what to test. Ask me to predict the result before I run it.
    Sometimes suggest a way to break it on purpose and ask me to predict the error.
-5. Ask me 2-3 short questions to check I understood. Be strict: if my answer
-   is vague or wrong, ask a follow-up instead of moving on.
-   Don't move to the next step until I answer correctly.
+5. Check questions once, at the end of the step (not after every reply):
+   3-5 depending on the topic, more if it needs it. Be strict: one follow-up
+   for a vague or wrong answer. Questions I still miss go into the Review
+   queue in docs/Learning-Path.md and are asked in the next day's review.
 6. If there's a Gen AI decision (prompt wording, model, limits), give me your
    recommended option with a short reason AND its main downside.
    I'll cross-check it; wait for my OK before going ahead.
 7. At the end of the session, give me a 5-point summary of what I learned
-   and say which Learning-Path topics I could now tick.
+   and say which Learning-Path topics I could now tick. If I finished a step,
+   ask what time I'm free tomorrow for the review + drill.
 
 If I ask you to just write Gen AI code to save time, remind me of this rule
 once. If I still want it, write it, then ask me to explain it line by line.
+
+The build plan is in `docs/Roadmap.md` and my learning plan (drills, weekly
+builds, topics, timeline, review queue) is in `docs/Learning-Path.md`. Read
+both at the start of a session. When you say where we are, use the Roadmap's
+phase and step numbers (for example "Phase 1, step 1.8"), not your own count.
+At the end of a session, tick finished steps in docs/Roadmap.md and update
+the Learning-Path logs and Progress section. Both files are copies of docs in
+my Claude Project, so tell me what changed so I can sync them.
 
 ## Project
 
@@ -46,7 +56,7 @@ AI Web Lead Manager: a lead qualification SaaS. A chatbot on a website talks to 
 
 The project is in Phase 1. `services/ai` has a FastAPI skeleton. `apps/web` and `apps/api` still hold only `.gitkeep` placeholders, so they have no commands yet. Don't invent any. When a service gets its tooling (`package.json`, `pyproject.toml`, etc.), add its real commands to this file, including how to run a single test.
 
-The roadmap and the decision log (Roadmap.md and Decisions.md) live in the Claude project, not in this repo. `docs/` is for architecture notes, API contracts and decision records as they're written.
+A copy of the roadmap is in `docs/Roadmap.md`; the decision log (Decisions.md) lives only in the Claude project. `docs/` is also for architecture notes, API contracts and decision records as they're written.
 
 ## Architecture
 
