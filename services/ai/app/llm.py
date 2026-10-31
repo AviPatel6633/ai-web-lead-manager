@@ -1,6 +1,7 @@
 import logging
 from functools import lru_cache
 from typing import Protocol
+import time
 
 import anthropic
 from anthropic.types.beta import BetaMessage, BetaMessageParam
@@ -8,7 +9,19 @@ from anthropic.types.beta import BetaMessage, BetaMessageParam
 from app.config import settings
 from app.schemas import ChatMessage
 
+
 logger = logging.getLogger(__name__)
+
+
+PRICES_PER_MTOK = {"claude-haiku-5-5": {"input": 0.1, "output": 0.5}}  # in USD per 1M tokens
+
+
+def estimate_cost(model: str, input_tokens: int, output_tokens: int) -> float | None:
+    prices = PRICES_PER_MTOK.get(model)
+    if prices is None:
+        logger.warning("No price data for model %s, cannot estimate cost", model)
+        return None
+    return (input_tokens * prices["input"] + output_tokens * prices["output"]) / 1_000_000
 
 
 class LLMError(Exception):
@@ -20,7 +33,7 @@ class LLMNotConfiguredError(Exception):
 
 
 class LLMClient(Protocol):
-    async def generate(self, system: str, messages: list[ChatMessage]) -> str: ...
+    async def generate(self, system: str, messages: list[ChatMessage], task: str) -> str: ...
 
 
 def to_claude_messages(messages: list[ChatMessage]) -> list[BetaMessageParam]:
@@ -47,12 +60,14 @@ class ClaudeClient:
         self._model = model
         self._max_tokens = max_tokens
 
-    async def generate(self, system: str, messages: list[ChatMessage]) -> str:
+    async def generate(self, system: str, messages: list[ChatMessage], task: str) -> str:
         fallback_options = {}
         # If Claude's safety checks decline, the API retries on a fallback model.
         # Haiku has no server-side fallback, so don't ask for one there.
         if not self._model.startswith("claude-haiku"):
             fallback_options = {"betas": ["server-side-fallback-2026-07-01"], "fallbacks": "default"}
+
+        start = time.perf_counter()
 
         try:
             response = await self._client.beta.messages.create(
@@ -73,6 +88,21 @@ class ClaudeClient:
         except anthropic.APIConnectionError as exc:
             raise LLMError(f"Could not reach Claude: {exc}") from exc
 
+        end = time.perf_counter()
+        task = task or "unknown"
+        input_tokens = response.usage.input_tokens
+        output_tokens = response.usage.output_tokens
+        time_taken = (end - start) * 1000
+        cost = estimate_cost(self._model, input_tokens, output_tokens)
+        cost_text = f"${cost:.6f}" if cost is not None else "unknown"
+        logger.info(
+            "task: %s | Claude API Usage: %s input and %s output tokens in %.0f ms (estimate cost %s)",
+            task,
+            input_tokens,
+            output_tokens,
+            time_taken,
+            cost_text,
+        )
         return reply_text(response)
 
 

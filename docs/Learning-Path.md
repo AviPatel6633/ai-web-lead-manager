@@ -89,8 +89,8 @@ Use at least one:
 Every `[me]` step in Roadmap.md is an "I write it" task; this list tracks Phase 1. Step numbers are the Roadmap's.
 - [ ] 1.6 `llm.py`: read `settings.llm_max_tokens` instead of the hard-coded 1024 — committed in b2c67b1; if Claude Code wrote it, redo it as a drill
 - [ ] 1.7 `reply_text`: log a warning when `stop_reason == "max_tokens"` — committed in 0ede8c6; tick only if I wrote it myself
-- [ ] 1.8 Log input/output tokens + cost + latency per call, tagged by task (Decision #9) ← **next**
-- [ ] 1.9 Request model by task name from a config map (Decision #8)
+- [x] 1.8 Log input/output tokens + cost + latency per call, tagged by task (Decision #9): I wrote it with hints in 4 small tasks; Claude Code did the final style cleanup and the test fake
+- [ ] 1.9 Request model by task name from a config map (Decision #8) ← **next**
 - [ ] 1.10 Retry with exponential backoff + timeout on the LLM call
 - [ ] (no step number) Tweak the system prompt in `prompts.py` and compare 3 test conversations
 
@@ -158,6 +158,8 @@ Check questions I missed (Decision #21). Claude asks these in the next day's rev
 
 | Date | Step | Question | Status |
 |---|---|---|---|
+| 2026-10-31 | 1.8 | Why is the usage log line placed *before* `reply_text(response)`? (`raise` on refusal stops the function; billed tokens would go unlogged) | open |
+| 2026-10-31 | 1.8 | Besides the model generating, what is inside the measured latency? (network round trip, queueing, reading input tokens, SDK silent retries) | open |
 
 ## Drill log
 Current level: **L1** · Passes in a row: 0
@@ -171,6 +173,12 @@ Current level: **L1** · Passes in a row: 0
 |---|---|---|---|
 
 ## Progress (session summaries)
+- **2026-10-31 · Phase 1, step 1.8 done** (token/cost/latency logging)
+  1. `response.usage` gives `input_tokens`/`output_tokens`; the API counts them, not us. "Hi" cost ~208 input tokens because the ~180-token system prompt is sent on every call.
+  2. The LLM is stateless: every turn re-sends the whole history, so input cost grows each turn.
+  3. Cost = tokens × price per 1M; output is 5× input on Haiku 5.5 ($0.10 / $0.50). One "Hi" ≈ $0.00005.
+  4. Latency with `time.perf_counter()` (not `time.time()`), seconds × 1000 = ms; it measures what the user waited (network, queue, retries), not model speed.
+  5. Logging style: `%s` placeholders not f-strings, INFO not WARNING for normal events, log before anything that can `raise`; tag calls with `task` and pass it as a keyword argument.
 - (add 5-point session summaries here)
 
 ## CLAUDE.md block (copy of what's at the top of the repo CLAUDE.md)

@@ -16,10 +16,10 @@ class FakeLLM:
     def __init__(self, reply: str = "Hi! What can I help you with?", error: Exception | None = None):
         self.reply = reply
         self.error = error
-        self.calls: list[tuple[str, list[ChatMessage]]] = []
+        self.calls: list[tuple[str, list[ChatMessage], str]] = []
 
-    async def generate(self, system: str, messages: list[ChatMessage]) -> str:
-        self.calls.append((system, messages))
+    async def generate(self, system: str, messages: list[ChatMessage], task: str) -> str:
+        self.calls.append((system, messages, task))
         if self.error:
             raise self.error
         return self.reply
@@ -62,9 +62,10 @@ def test_chat_returns_llm_reply(use_llm):
 
     assert response.status_code == 200
     assert response.json() == {"reply": "Hello there"}
-    system, messages = llm.calls[0]
+    system, messages, task = llm.calls[0]
     assert system == SYSTEM_PROMPT
     assert messages == [ChatMessage(role="user", content="Hi")]
+    assert task == "chat"
 
 
 def test_chat_rejects_empty_messages(use_llm):

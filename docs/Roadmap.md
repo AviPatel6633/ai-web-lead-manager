@@ -1,6 +1,6 @@
 # AIWebLeadManager — Roadmap
 
-**Current phase:** Phase 1 — Local prototype (in progress) · **Next step:** 1.8
+**Current phase:** Phase 1 — Local prototype (in progress) · **Next step:** 1.9
 **Last updated:** 2026-10-31
 **Repo:** github.com/AviPatel6633/ai-web-lead-manager (private) · local: `D:\projects\ai-web-lead-manager`
 **Where this file lives:** `docs/Roadmap.md` in the repo (for Claude Code) and Roadmap.md in the Claude Project (for chats). Keep both copies the same. Always say where we are with these step numbers (e.g. "Phase 1, step 1.8").
@@ -35,8 +35,8 @@ Learn first: how LLM APIs work · tokens and pricing · prompt basics · keys se
 - [x] 1.5 `[cc]` pytest suite with a fake LLM
 - [x] 1.6 `[cc]` AI service merged into `main` via PR #1 (fa82990); `llm.py` reads `settings.llm_max_tokens` (b2c67b1). The 5 newer commits on `phase-1/ai-service` (b2c67b1, 0ede8c6, CLAUDE.md learning mode) still need a second PR into `main`
 - [x] 1.7 `[me]` Warn when a reply is cut off at `max_tokens` (0ede8c6, pushed)
-- [ ] 1.8 `[me]` **Now:** log input/output tokens + cost + latency per call, tagged by task (Decision #9)
-- [ ] 1.9 `[me]` Request model by task name from a config map (Decision #8)
+- [x] 1.8 `[me]` Log input/output tokens + cost + latency per call, tagged by task (Decision #9): `estimate_cost` + `PRICES_PER_MTOK` in `llm.py`, `task="chat"` from `main.py` (2026-10-31)
+- [ ] 1.9 `[me]` **Now:** request model by task name from a config map (Decision #8)
 - [ ] 1.10 `[me]` Retry with exponential backoff + timeout on the LLM call (rate limits, 5xx)
 - [ ] 1.11 `[cc]` Scaffold `apps/api` (Express + TS): `/api/chat` proxies to `AI_SERVICE_URL`
 - [ ] 1.12 `[cc]` Scaffold `apps/web` (React + Vite + TS): simple chat page
