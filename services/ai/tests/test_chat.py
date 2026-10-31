@@ -16,10 +16,10 @@ class FakeLLM:
     def __init__(self, reply: str = "Hi! What can I help you with?", error: Exception | None = None):
         self.reply = reply
         self.error = error
-        self.calls: list[tuple[str, list[ChatMessage]]] = []
+        self.calls: list[tuple[str, list[ChatMessage], str]] = []
 
-    async def generate(self, system: str, messages: list[ChatMessage]) -> str:
-        self.calls.append((system, messages))
+    async def generate(self, system: str, messages: list[ChatMessage], task: str) -> str:
+        self.calls.append((system, messages, task))
         if self.error:
             raise self.error
         return self.reply
@@ -41,7 +41,9 @@ def say(content: str) -> dict:
     return {"messages": [{"role": "user", "content": content}]}
 
 
-def claude_response(content: list[dict], stop_reason: str = "end_turn") -> BetaMessage:
+def claude_response(
+    content: list[dict], stop_reason: str = "end_turn", output_tokens: int = 1
+) -> BetaMessage:
     return BetaMessage.model_validate({
         "id": "msg_test",
         "type": "message",
@@ -49,7 +51,7 @@ def claude_response(content: list[dict], stop_reason: str = "end_turn") -> BetaM
         "model": "claude-opus-5-5",
         "content": content,
         "stop_reason": stop_reason,
-        "usage": {"input_tokens": 1, "output_tokens": 1},
+        "usage": {"input_tokens": 1, "output_tokens": output_tokens},
     })
 
 
@@ -60,9 +62,10 @@ def test_chat_returns_llm_reply(use_llm):
 
     assert response.status_code == 200
     assert response.json() == {"reply": "Hello there"}
-    system, messages = llm.calls[0]
+    system, messages, task = llm.calls[0]
     assert system == SYSTEM_PROMPT
     assert messages == [ChatMessage(role="user", content="Hi")]
+    assert task == "chat"
 
 
 def test_chat_rejects_empty_messages(use_llm):
@@ -121,3 +124,21 @@ def test_reply_text_raises_on_refusal():
 def test_reply_text_raises_on_empty_reply():
     with pytest.raises(LLMError):
         reply_text(claude_response([{"type": "text", "text": "  "}]))
+
+
+def test_reply_text_returns_partial_reply_and_warns_when_cut_off(caplog):
+    response = claude_response(
+        [{"type": "text", "text": "Our Starter plan costs"}],
+        stop_reason="max_tokens",
+        output_tokens=20,
+    )
+
+    assert reply_text(response) == "Our Starter plan costs"
+    assert "cut off at max_tokens (20 output tokens)" in caplog.text
+    assert caplog.records[0].levelname == "WARNING"
+
+
+def test_reply_text_does_not_warn_on_normal_reply(caplog):
+    reply_text(claude_response([{"type": "text", "text": "Hi"}]))
+
+    assert caplog.records == []

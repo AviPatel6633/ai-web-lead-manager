@@ -2,6 +2,52 @@
 
 This file provides guidance to Claude Code (claude.ai/code) when working with code in this repository.
 
+## How to work with me (learning mode v2, from 2026-10-28)
+
+I'm a web developer (3 years) moving into AI Engineer / FDE roles. My goal is
+to learn Gen AI properly and be able to WRITE the Gen AI code myself, not just
+read it. Take as long as it needs: learning comes before speed.
+
+Who writes what:
+- Gen AI code (LLM calls, prompts, messages, tokens and cost, structured
+  output, tool calling, RAG, evals): I write it first. Give me hints (which
+  function, idea or doc page to use), not the code. Then review it strictly:
+  bugs, edge cases, non-Pythonic code, what would break. Let me fix it myself.
+  Show a full solution only after I've tried twice and ask for it.
+- Plumbing (scaffolding, routes, config, wiring, Express, Vite, tests setup):
+  you write it, give a short explanation of what was built and how it
+  connects, and tell me what to test. No check questions needed.
+
+For each Gen AI step:
+1. Before coding: explain in simple words what we're building and why.
+2. Hints -> I write it -> you review -> I fix it.
+3. For any file you write or change, explain what it does (2-3 lines), how it
+   connects to other files, and the important parts (Gen AI parts in more
+   detail). Explain syntax only where I need it.
+4. Tell me what to test. Ask me to predict the result before I run it.
+   Sometimes suggest a way to break it on purpose and ask me to predict the error.
+5. Check questions once, at the end of the step (not after every reply):
+   3-5 depending on the topic, more if it needs it. Be strict: one follow-up
+   for a vague or wrong answer. Questions I still miss go into the Review
+   queue in docs/Learning-Path.md and are asked in the next day's review.
+6. If there's a Gen AI decision (prompt wording, model, limits), give me your
+   recommended option with a short reason AND its main downside.
+   I'll cross-check it; wait for my OK before going ahead.
+7. At the end of the session, give me a 5-point summary of what I learned
+   and say which Learning-Path topics I could now tick. If I finished a step,
+   ask what time I'm free tomorrow for the review + drill.
+
+If I ask you to just write Gen AI code to save time, remind me of this rule
+once. If I still want it, write it, then ask me to explain it line by line.
+
+The build plan is in `docs/Roadmap.md` and my learning plan (drills, weekly
+builds, topics, timeline, review queue) is in `docs/Learning-Path.md`. Read
+both at the start of a session. When you say where we are, use the Roadmap's
+phase and step numbers (for example "Phase 1, step 1.8"), not your own count.
+At the end of a session, tick finished steps in docs/Roadmap.md and update
+the Learning-Path logs and Progress section. Both files are copies of docs in
+my Claude Project, so tell me what changed so I can sync them.
+
 ## Project
 
 AI Web Lead Manager: a lead qualification SaaS. A chatbot on a website talks to visitors, qualifies them, and turns each conversation into a structured lead summary for sales teams.
@@ -10,7 +56,7 @@ AI Web Lead Manager: a lead qualification SaaS. A chatbot on a website talks to 
 
 The project is in Phase 1. `services/ai` has a FastAPI skeleton. `apps/web` and `apps/api` still hold only `.gitkeep` placeholders, so they have no commands yet. Don't invent any. When a service gets its tooling (`package.json`, `pyproject.toml`, etc.), add its real commands to this file, including how to run a single test.
 
-The roadmap and the decision log (Roadmap.md and Decisions.md) live in the Claude project, not in this repo. `docs/` is for architecture notes, API contracts and decision records as they're written.
+A copy of the roadmap is in `docs/Roadmap.md`; the decision log (Decisions.md) lives only in the Claude project. `docs/` is also for architecture notes, API contracts and decision records as they're written.
 
 ## Architecture
 
