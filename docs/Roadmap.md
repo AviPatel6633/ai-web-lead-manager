@@ -1,10 +1,10 @@
 # AIWebLeadManager — Roadmap
 
 **Current phase:** Phase 1 — Local prototype (in progress) · **Next step:** 1.9
-**Last updated:** 2026-10-31
+**Last updated:** 2026-11-01
 **Repo:** github.com/AviPatel6633/ai-web-lead-manager (private) · local: `D:\projects\ai-web-lead-manager`
-**Where this file lives:** `docs/Roadmap.md` in the repo (for Claude Code) and Roadmap.md in the Claude Project (for chats). Keep both copies the same. Always say where we are with these step numbers (e.g. "Phase 1, step 1.8").
-**Working style:** Learning mode v2 (Decision #15): I write the Gen AI code, Claude Code writes plumbing; daily drill + weekly blank-file build
+**Where this file lives:** `docs/Roadmap.md` in the repo (for Claude Code) and `claude/Roadmap.md` in the Claude Project (for chats). Keep both copies the same (Decision #22). Always say where we are with these step numbers (e.g. "Phase 1, step 1.9").
+**Working style:** Learning mode v2 (Decision #15): I write the Gen AI code, Claude Code writes plumbing; review + drill the day after each finished step, plus a weekly blank-file build
 **Scope (Decision #16):** every topic an AI Engineer / FDE needs is built inside this project. No separate side-demo repos. Each new technology arrives with a real feature that needs it.
 
 Each phase ends with something working and demo-able, plus a one-page design doc (written before) and a 3–5 minute recorded demo (after). Don't start a phase until the previous one runs end to end.
@@ -33,9 +33,9 @@ Learn first: how LLM APIs work · tokens and pricing · prompt basics · keys se
 - [x] 1.3 `[me]` Lead-qualifying system prompt (`app/prompts.py`)
 - [x] 1.4 `[cc]` Validation (1–50 msgs, 4,000 chars, user turn first/last) and error mapping (503/502)
 - [x] 1.5 `[cc]` pytest suite with a fake LLM
-- [x] 1.6 `[cc]` AI service merged into `main` via PR #1 (fa82990); `llm.py` reads `settings.llm_max_tokens` (b2c67b1). The 5 newer commits on `phase-1/ai-service` (b2c67b1, 0ede8c6, CLAUDE.md learning mode) still need a second PR into `main`
-- [x] 1.7 `[me]` Warn when a reply is cut off at `max_tokens` (0ede8c6, pushed)
-- [x] 1.8 `[me]` Log input/output tokens + cost + latency per call, tagged by task (Decision #9): `estimate_cost` + `PRICES_PER_MTOK` in `llm.py`, `task="chat"` from `main.py` (2026-10-31)
+- [x] 1.6 `[cc]` AI service merged into `main` via PR #1 (fa82990) and PR #2 (46003c0, 2026-10-31); `llm.py` reads `settings.llm_max_tokens` (b2c67b1)
+- [x] 1.7 `[me]` Warn when a reply is cut off at `max_tokens` (0ede8c6, merged in PR #2)
+- [x] 1.8 `[me]` Log input/output tokens + cost + latency per call, tagged by task (Decision #9): `estimate_cost` + `PRICES_PER_MTOK` in `llm.py`, `task="chat"` from `main.py` (bea142a, merged in PR #2, 2026-10-31)
 - [ ] 1.9 `[me]` **Now:** request model by task name from a config map (Decision #8)
 - [ ] 1.10 `[me]` Retry with exponential backoff + timeout on the LLM call (rate limits, 5xx)
 - [ ] 1.11 `[cc]` Scaffold `apps/api` (Express + TS): `/api/chat` proxies to `AI_SERVICE_URL`
@@ -44,8 +44,9 @@ Learn first: how LLM APIs work · tokens and pricing · prompt basics · keys se
 - [ ] 1.14 `[cc]` Friendly errors when the Python service is down or slow
 - [ ] 1.15 `[lead]` Phase 1 README run guide + recorded demo
 - [x] Commit + push the v2 learning block in `CLAUDE.md` (6354bad)
-- [ ] Commit + push the 2026-10-31 docs sync: `docs/Roadmap.md`, `docs/Learning-Path.md`, `CLAUDE.md`, `docs/README.md`
-- [ ] Open the second PR from `phase-1/ai-service` into `main`
+- [x] Commit + push the 2026-10-31 docs sync: `docs/Roadmap.md`, `docs/Learning-Path.md`, `CLAUDE.md`, `docs/README.md` (dafafd6)
+- [x] Open the second PR from `phase-1/ai-service` into `main` (PR #2, merged 2026-10-31 as 46003c0)
+- [ ] Commit + push the 2026-11-01 docs sync: `docs/Roadmap.md`, `docs/Learning-Path.md`
 - [ ] Learning walkthrough of `services/ai` file by file (checklist in Learning-Path.md)
 
 ## Phase 2 — Conversations persist + dev workflow
