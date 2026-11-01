@@ -1,12 +1,16 @@
 # GenAI Learning Path (tied to the build)
 
-**Goal (updated 2026-10-27):** move from web developer (3 yrs) to AI Engineer / FDE. Learn Gen AI properly and be able to **write** the Gen AI code myself, not just read it. Taking longer is fine; learning comes before speed.
-**Learning mode v2 starts:** Wednesday 2026-10-28.
+**Goal (updated 2026-10-29):** move from web developer (3 yrs) to AI Engineer / FDE and be **industry ready** from this one project. I write the Gen AI code myself, not just read it. Taking longer is fine; learning comes before speed.
+**Learning mode v2 started:** Wednesday 2026-10-28.
 **Time budget:** about 8 hours a week.
-**Where this file lives:** `docs/Learning-Path.md` in the repo (for Claude Code) and in the Claude Project (for chats). Keep both copies the same. The build plan is copied the same way: `docs/Roadmap.md` in the repo and Roadmap.md in the Claude Project. Phase and step numbers in this file follow that Roadmap (phases 0–12, steps like 1.8).
+**Last updated:** 2026-11-01 (merged the repo copy and the Project copy, which had drifted apart on 31 Oct)
+**Where this file lives:** `docs/Learning-Path.md` in the repo (for Claude Code) and `claude/Learning-Path.md` in the Claude Project (for chats). Keep both copies the same (Decision #22). The build plan is copied the same way: `docs/Roadmap.md` in the repo and Roadmap.md in the Claude Project. Phase and step numbers in this file follow that Roadmap (phases 0–12, steps like 1.9).
+**Scope (Decision #16):** every industry topic is built inside AIWebLeadManager (Roadmap.md Phases 0–12). The RAG and agent side demos are now project modules (Phase 5 knowledge base, Phase 9 sales agent). No separate side-demo repos.
+**Check questions (Decision #21, from 2026-10-29):** asked once at the end of each `[me]` step, not after every reply. 3–5 questions depending on the topic; more are fine if a topic needs them. Misses go to the Review queue below and are asked in the next day's review instead of blocking the build.
+**Review scheduling:** at the end of every session where I completed a task, Claude asks what time I'm free the next day and schedules the review + drill for that time. No fixed daily slot.
 
 ## Timeline and job switch (decided 2026-10-27; phases renumbered 2026-10-29)
-Weekly split: daily drill ~1 h (10 min a day) · weekly blank-file build ~1 h · project work ~6 h.
+Weekly split: review + drills ~1 h · weekly blank-file build ~1 h · project work ~6 h.
 
 | Milestone | Target |
 |---|---|
@@ -19,63 +23,83 @@ Weekly split: daily drill ~1 h (10 min a day) · weekly blank-file build ~1 h ·
 | Phases 3–5 + first deploy (step 4.15) = interview core: streaming/LLM theory, extraction + evals, RAG | To re-plan |
 | Phases 6–12: widget, tenancy, analytics, agents, cost lab, production, pilot | To re-plan |
 
+**Status 2026-11-01 (monthly check):** Phase 1 has 9 of 15 steps done (1.1–1.9). Left: one `[me]` step (1.10), four `[cc]` plumbing steps (1.11–1.14) and the README + demo (1.15). Early December still looks realistic, so no dates moved.
+
 **Re-plan needed:** the old dates assumed extraction + evals as Phase 3 by March 2027, RAG and agent side demos by April, and the full project by June–July 2027. Since Decisions #16–17, Phase 3 is streaming/reliability/theory, extraction is Phase 4, RAG is Phase 5 and agents are Phase 9, all inside this project. Set new dates for Phases 3–12 before Phase 2 ends.
 
-Rules: consistency over long sessions. If a week slips, keep the daily drill going. Don't wait for the project to be "finished" before applying.
+Rules: consistency over long sessions. If a week slips, keep the drills going. Don't wait for the project to be "finished" before applying.
 
-## The three habits
+## The five habits
 | Habit | How often | Time | Where |
 |---|---|---|---|
-| Daily drill | Every day | 5–10 min | Claude chat (phone or PC) |
+| Review + drill | Day after each completed task, at the time I give at session end | 5–10 min | Claude chat (phone or PC) |
 | Weekly blank-file build | Once a week | 30–60 min | PC, new file, no AI |
-| Project work (learning mode) | Build sessions | as needed | Claude Code, this repo |
+| Project work (learning mode) | Build sessions, ~45 min per step | as needed | Claude Code, this repo |
+| Design doc + demo | Every phase | 1 hr each | Before the phase / after it |
+| Interview practice | Once a week from Phase 3 | 30 min | Phone or PC |
 
 ## Who writes what (project)
-- **Gen AI code** (LLM calls, prompts, messages, tokens/cost, structured output, tool calling, RAG, evals): **I write it first.** Claude gives hints (which function, idea or doc page), not code, then reviews strictly and I fix it. Full solution only after two tries and only if I ask.
-- **Plumbing** (routes, config, scaffolding, Express, Vite, test setup): Claude Code writes it, explains briefly, tells me what to test.
+- **Gen AI code** `[me]` (LLM calls, prompts, messages, tokens/cost, streaming, structured output, tool calling, RAG, evals, guardrails, agents, fine-tuning): **I write it first.** Claude gives hints (which function, idea or doc page), not code, then reviews strictly and I fix it. Full solution only after two tries and only if I ask.
+- **Plumbing** `[cc]` (routes, config, scaffolding, Express, Vite, Docker, CI, cloud setup, test setup): Claude Code writes it, explains briefly, tells me what to test.
+- **Lead work** `[lead]` (design docs, schemas, eval sets, demos, customer work): I do it; Claude reviews like a senior engineer or a customer would.
 - If I ask Claude to just write Gen AI code to save time: it reminds me once; if I insist, it writes it and I explain it line by line.
 
-## 1. Daily drill (5–10 min)
-1. Say: **"give me today's drill"** (Claude checks the Drill log below for my level).
-2. Claude gives one small task + a short hint (function or idea, never code).
-3. I write it **without AI** (official docs are allowed) and paste it back.
-4. Claude reviews strictly: bugs, edge cases, non-Pythonic code, what would break.
-5. I fix it myself. Claude logs the result in the Drill log.
+## 1. Review + drill (5–10 min, the day after a completed task)
+1. The scheduled reminder arrives at the time I chose, or I say **"give me today's drill"** (Claude checks the Drill log and the Review queue below).
+2. **Review first:** every check question I missed in the previous build step, asked again (one-line answers).
+3. Claude gives one small task + a short hint (function or idea, never code).
+4. I write it **without AI** (official docs are allowed) and paste it back.
+5. Claude reviews strictly: bugs, edge cases, non-Pythonic code, what would break.
+6. I fix it myself. Claude logs the result in the Drill log and clears answered items from the Review queue.
 
-**Level up** after 3 drills in a row pass with only small fixes. A drill that needed a big fix gets a similar drill next day.
+**Level up** after 3 drills in a row pass with only small fixes. A drill that needed a big fix gets a similar drill next time. Drill level should stay at or ahead of the current project phase.
 
 ### Drill track
-- **L1 Python for Gen AI:** functions, lists/dicts of messages, copying vs mutating, validation + `ValueError`, `json.loads/dumps`, `try/except`, f-strings, basic classes, `dataclass`/pydantic models, `async`/`await`
-- **L2 LLM calls:** SDK call with system prompt + messages, `max_tokens`, reading `stop_reason`, reading token usage, computing cost, handling API errors, retry with backoff, streaming
-- **L3 Structured output:** asking for JSON, parsing + validating with pydantic, retry on bad JSON, structured output via a tool schema
-- **L4 Tool calling / agents:** defining a tool schema, handling a `tool_use` block, sending `tool_result` back, loop until done, max-iterations guard
-- **L5 RAG:** chunking text, embeddings (concept + API), cosine similarity by hand, top-k search, building a prompt with context, answering with sources
-- **L6 Evals:** test-case list, running cases, field-match scoring, LLM-as-judge, simple report
-- **L7 Production:** prompt-injection checks, PII redaction (regex), prompt caching, rate-limit counter, logging latency + cost
+- **L1 Python for Gen AI:** functions, lists/dicts of messages, copying vs mutating, validation + `ValueError`, `json.loads/dumps`, `try/except`, f-strings, classes, `dataclass`/pydantic, type hints, `async`/`await`, generators (`yield`)
+- **L2 LLM calls:** SDK call with system prompt + messages, `max_tokens`, `stop_reason`, token usage, cost, API errors, retry with backoff, timeouts, streaming events, provider interface
+- **L3 Structured output:** JSON output, parsing + validating with pydantic, retry on bad JSON, structured output via a tool schema, few-shot examples
+- **L4 Evals:** test-case list, running cases, field-match scoring, LLM-as-judge, simple report, comparing two prompt versions
+- **L5 RAG:** chunking, embeddings, cosine similarity by hand, top-k, BM25 idea, reciprocal rank fusion, reranking, prompt with context, citations, recall@k
+- **L6 Safety:** injection checks, PII redaction (regex), moderation call, output validation rules, rate-limit counter
+- **L7 Agents:** tool schema, handling `tool_use`, sending `tool_result`, loop until done, max-iterations guard, approval step, a tiny MCP tool
+- **L8 Production & cost:** prompt caching, semantic cache lookup, latency + cost logging, percentiles, batch requests
+- **L9 Model lab:** Hugging Face `transformers` pipeline, tokenizer use, dataset prep for fine-tuning, accuracy/precision/recall on a classifier
 
 ## 2. Weekly blank-file build (30–60 min)
 New file, no AI, docs allowed. Then paste to Claude for a strict review. Repeat a build until it passes cleanly, then move on.
 - [ ] Call an LLM: system prompt, messages, max tokens, error handling, print tokens + cost
-- [ ] Structured JSON output: extract name/company/need from a message, validate, retry on bad output
-- [ ] Tool-calling loop: 2 tools (e.g. weather, calculator), loop until the model is done
-- [ ] Simple RAG: chunk a text file, embed, search top-3, answer with sources
+- [ ] Retry with backoff + timeout around an LLM call
+- [ ] Streaming: print tokens as they arrive; FastAPI SSE endpoint
+- [ ] Structured JSON output: extract name/company/need, validate, retry on bad output
 - [ ] Eval script: 10 test cases, run, score, print a report
-- [ ] FastAPI endpoint wrapping one of the above, with validation
+- [ ] Simple RAG: chunk a text file, embed, top-3 search, answer with sources
+- [ ] Hybrid search: keyword + vector results merged with RRF
+- [ ] Tool-calling loop: 2 tools, loop until done, step limit
+- [ ] Tiny MCP server with one tool
+- [ ] PII redaction + injection check function with tests
+- [ ] Fine-tune a small text classifier on Colab and report accuracy
+- [ ] FastAPI endpoint wrapping one of the above, with validation, in a Dockerfile
 
-## 3. RAG and agents (inside this project, Decision #16)
-No separate side-demo repos. Interviews ask about these early, so they stay in the interview core.
-- [ ] **RAG:** Phase 5 — the bot answers from the customer's documents, with sources
-- [ ] **Agent:** Phase 9 — sales agent with tools, a step limit and human approval
+## 3. Design doc + demo habit (every phase, from Phase 2)
+- **Before the phase:** one page: goal, how it works (diagram), main decisions + alternatives, risks, how I'll test it. Claude reviews it like a senior engineer.
+- **After the phase:** 3–5 min screen recording: what it does, one hard problem I solved. Save the link in Progress below.
+
+## 4. Interview practice (weekly from Phase 3)
+- LLM system design: one question per week (e.g. "design a support bot for 10k companies"), answered using my project's real decisions.
+- Theory questions: "teach me topic X with a quiz" on LLM theory topics.
+- Coding: one easy/medium Python problem per week (lists, dicts, strings, sorting).
+- Behavioural / FDE: tell the story of one decision or one bug from the project in 2 minutes.
 
 ## Project per-step routine
-Full routine for Gen AI steps; light routine for plumbing.
-1. Pick the step from `docs/Roadmap.md` (same as Roadmap.md in the Claude Project) and give Claude Code its step number, e.g. "step 1.8".
+Full routine for `[me]` steps; light routine for `[cc]`. Target ~45 minutes per step; past that, wrap up and move the rest to the next drill.
+1. Pick the step from `docs/Roadmap.md` (same as Roadmap.md in the Claude Project) and give Claude Code its step number, e.g. "step 1.9".
 2. Claude explains what we're building and why, before coding.
 3. Hints → **I write it** → Claude reviews → I fix it.
 4. Claude explains any file it wrote/changed: what it does, how it connects, important parts.
 5. Claude tells me what to test. I write my predicted result first, then run it. Sometimes break it on purpose and predict the error.
-6. Check questions once, at the end of the step (Decision #21): 3–5 depending on the topic, more if it needs it; one follow-up each. Misses go to the Review queue below and are asked in the next day's review. Target ~45 min per step.
-7. End of session: 5-point summary → Progress below; tick the step in both Roadmap copies; update Decisions.md. If a step was finished, Claude asks what time I'm free the next day for the review + drill.
+6. **At the end of the step only:** 3–5 check questions depending on the topic (more are fine if the topic needs them), mostly "predict the output" or short answers. One follow-up per question. Still wrong → Claude gives the answer and adds the question to the Review queue for the next drill. The build is not blocked. No questions for plumbing, small fixes or repeats.
+7. End of session: 5-point summary → Progress below; tick the step in both Roadmap copies; update the Review queue, Decisions.md and the Build Map page.
+8. **If I completed a task:** Claude asks what time I'm free the next day and schedules the review + drill for then. If the session has no scheduling tool (e.g. Claude Code in VS Code), I send the time in the project chat and it's scheduled there.
 
 **Light routine (plumbing):** short explanation → what to test → done.
 
@@ -88,78 +112,130 @@ Use at least one:
 ### "I write it" tasks in the project (Phase 1)
 Every `[me]` step in Roadmap.md is an "I write it" task; this list tracks Phase 1. Step numbers are the Roadmap's.
 - [ ] 1.6 `llm.py`: read `settings.llm_max_tokens` instead of the hard-coded 1024 — committed in b2c67b1; if Claude Code wrote it, redo it as a drill
-- [ ] 1.7 `reply_text`: log a warning when `stop_reason == "max_tokens"` — committed in 0ede8c6; tick only if I wrote it myself
-- [x] 1.8 Log input/output tokens + cost + latency per call, tagged by task (Decision #9): I wrote it with hints in 4 small tasks; Claude Code did the final style cleanup and the test fake
-- [ ] 1.9 Request model by task name from a config map (Decision #8) ← **next**
-- [ ] 1.10 Retry with exponential backoff + timeout on the LLM call
+- [x] 1.7 `reply_text`: log a warning when `stop_reason == "max_tokens"` (0ede8c6)
+- [x] 1.8 Log input/output tokens + cost + latency per call, tagged by task (Decision #9): I wrote it with hints in 4 small tasks; Claude Code did the final style cleanup and the test fake (bea142a, merged in PR #2)
+- [x] 1.9 Request model by task name from a config map (Decision #8), 2026-11-01
+- [ ] 1.10 Retry with exponential backoff + timeout on the LLM call ← **next**
 - [ ] (no step number) Tweak the system prompt in `prompts.py` and compare 3 test conversations
 
 ### Catch-up: understand what's already built (services/ai)
-Ask Claude Code: "Explain services/ai file by file in learning mode, starting with how one /chat request flows through the code."
+Ask Claude Code: "Explain services/ai file by file in learning mode, starting with how one /chat request flows through the code." The AI Service Code Guide doc (updated 2026-11-01 for step 1.8) covers the same files.
 - [ ] config / settings (.env loading)
 - [ ] prompts.py (system prompt — most important Gen AI file)
-- [ ] llm.py (LLMClient, request to Claude, reply back)
+- [ ] llm.py (LLMClient, request to Claude, usage + cost log, reply back)
 - [ ] main.py (/health, /chat, validation, errors)
 - [ ] tests (fake LLM)
 
 ## Topics — learn each right before the phase that needs it
-**Tick a topic only when all three are true:** (1) I can explain it in my own words, (2) I've written code for it without AI (drill, weekly build or project), (3) I passed Claude's check questions on it. Phone sessions: "teach me topic X with a quiz".
-Phase numbers follow Roadmap.md (0–12). Each phase there has a full "Learn first" line; the topics below are the ones I tick.
+**Tick a topic only when all three are true:** (1) I can explain it in my own words, (2) I've written code for it without AI (drill, weekly build or project), (3) I passed Claude's check questions on it (at the end of the step or in the next review). Phone sessions: "teach me topic X with a quiz".
 
-### Before Phase 1
-- [ ] How LLM APIs work: messages, roles (system/user/assistant), temperature, max tokens
-- [ ] Tokens and pricing: input vs output tokens, estimating cost per conversation
+### Phase 1 — Local prototype
+- [ ] How LLM APIs work: messages, roles, temperature, max tokens, stop_reason
+- [ ] Tokens and pricing: input vs output tokens, cost per conversation (built in step 1.8; two 1.8 questions still open, and the first weekly build covers writing it without AI)
 - [ ] Prompt basics: clear instructions, examples, output format
-- [ ] Keeping API keys server-side; why the browser never calls the LLM directly
+- [ ] Keeping API keys server-side; why the browser never calls the LLM
+- [ ] Python for AI: type hints, pydantic, async/await
+- [ ] Retries, backoff and timeouts for API calls
 
-### Before Phase 2
+### Phase 2 — Persistence
 - [ ] Context windows and conversation memory; truncation vs summarization
-- [ ] Relational modeling basics for chat data + SQL
-- [ ] Docker basics and CI basics
+- [ ] Relational modeling + SQL for chat data
+- [ ] Docker basics: images, containers, compose
+- [ ] CI basics: GitHub Actions
 
-### Before Phase 3
-- [ ] LLM theory: tokenization, transformers and attention, sampling, context limits, why hallucination happens, pre-training / fine-tuning / RLHF
-- [ ] Streaming and SSE; reliability patterns (timeouts, retries, provider fallback)
+### Phase 3 — Streaming, reliability, theory
+- [ ] Tokenization (BPE idea, why languages and numbers cost differently)
+- [ ] Transformers and attention at whiteboard level; next-token prediction
+- [ ] Sampling: temperature, top-p, determinism
+- [ ] Why models hallucinate
+- [ ] Training stages: pre-training, instruction tuning, RLHF
+- [ ] Streaming and Server-Sent Events
+- [ ] Multi-provider design, fallbacks, open models (Ollama)
 
-### Before Phase 4
-- [ ] Structured output / JSON schemas / tool (function) calling
-- [ ] Extraction vs classification vs scoring; combining rules with LLM judgment
-- [ ] Hallucination in extraction and how to validate outputs
-- [ ] Evals: building a small test set of conversations with expected leads; LLM-as-judge
-- [ ] Few-shot prompts and prompt versioning
+### Phase 4 — Extraction, scoring, evals
+- [ ] Structured output / JSON schemas / tool calling
+- [ ] Extraction vs classification vs scoring; rules + LLM judgment
+- [ ] Validating outputs against hallucination
+- [ ] Evals: golden sets, per-field metrics, LLM-as-judge and its biases
+- [ ] Few-shot prompting and prompt versioning
+- [ ] Background jobs and queues
+- [ ] Model routing; batch APIs
 
-### Before Phase 5
-- [ ] Embeddings, vector search, RAG (chunking, top-k, sources)
-- [ ] Hybrid search, reranking, retrieval metrics
+### Phase 5 — RAG
+- [ ] Embeddings and cosine similarity
+- [ ] Vector databases and pgvector indexes
+- [ ] Chunking strategies
+- [ ] Hybrid search (keyword + vector), reciprocal rank fusion
+- [ ] Reranking
+- [ ] Retrieval metrics: recall@k, MRR, faithfulness
+- [ ] Grounding, citations, "I don't know" behaviour
 
-### Before Phase 6
-- [ ] Prompt injection from website visitors (direct and indirect); system prompt hardening
-- [ ] OWASP Top 10 for LLM apps; moderation; PII handling
+### Phase 6 — Widget & guardrails
+- [ ] Prompt injection: direct and indirect
+- [ ] OWASP Top 10 for LLM applications
+- [ ] Moderation and output validation
+- [ ] PII detection and redaction
+- [ ] Multimodal input (images, PDFs)
 
-### Before Phase 7
+### Phase 7 — Multi-tenancy
+- [ ] Auth: sessions vs tokens vs auth providers
 - [ ] Multi-tenant design: tenant_id everywhere, row-level security
+- [ ] Tenant isolation in RAG
 
-### Before Phase 8
-- [ ] Observability for LLM apps: logging prompts, latency, cost, failures; tracing
+### Phase 8 — Analytics & observability
+- [ ] LLM tracing and observability
+- [ ] Product analytics and the data flywheel (feedback → evals)
+- [ ] A/B testing basics
+- [ ] pandas for log and eval analysis
 
-### Before Phase 9
-- [ ] Agents: tool-use loop, step limits, failure handling
-- [ ] MCP, human-in-the-loop, agents and tool use for CRM actions
+### Phase 9 — Agents & integrations
+- [ ] Agent loop, step limits, failure handling
+- [ ] Agent frameworks (LangGraph / Claude Agent SDK): what they add and hide
+- [ ] MCP: servers, tools, resources
+- [ ] Human-in-the-loop approval
+- [ ] Webhooks and OAuth
+- [ ] Agent evals
 
-### Before Phase 10
-- [ ] Cost optimization: smaller models for simple steps, caching, routing
-- [ ] Fine-tuning vs RAG vs prompting; LoRA; distillation
+### Phase 10 — Cost, performance, model lab
+- [ ] Prompt caching and semantic caching
+- [ ] Latency: time to first token, percentiles, load testing
+- [ ] Fine-tuning vs RAG vs prompting; LoRA
+- [ ] Distillation
+- [ ] Serving open models (vLLM, quantization at concept level)
 
-### Phases 11–12
-- See the "Learn first" lines in Roadmap.md (cloud, CI/CD, security review, privacy law; discovery calls, scoping)
+### Phase 11 — Production
+- [ ] Containers in the cloud (AWS or GCP), managed DB, secrets
+- [ ] CI/CD pipelines
+- [ ] Infrastructure as code (Terraform basics)
+- [ ] Monitoring and alerting
+- [ ] Security review and red-teaming
+- [ ] Data privacy basics (DPDP Act, GDPR), retention and deletion
 
-## Review queue
-Check questions I missed (Decision #21). Claude asks these in the next day's review; mark them done when answered correctly.
+### Phase 12 — FDE
+- [ ] Customer discovery and scoping
+- [ ] Success metrics and stakeholder updates
+- [ ] Integrating with customer systems
+- [ ] Debugging unfamiliar codebases
+- [ ] Demos and technical writing
 
-| Date | Step | Question | Status |
+## Review queue (missed check questions → next review)
+Claude asks these in the next review; mark them done when answered correctly. Answers in brackets are for Claude, so cover them when you review yourself.
+
+| Added | From step | Question | Status |
 |---|---|---|---|
+| 2026-10-31 | Drill L1 `build_messages` | Why does `history + [msg]` leave `history` unchanged, but `history.append(msg)` changes it? | open |
+| 2026-10-31 | Drill L1 `build_messages` | Why `+ [msg]` and not `+ msg`? What does `append` do if you pass it a list? | open |
+| 2026-10-31 | Drill L1 `build_messages` | Shallow copy: after `result = history + [msg]`, if you set `result[0]["content"] = "x"`, what is `history[0]["content"]`? | open |
+| 2026-10-31 | Drill L1 `build_messages` | Why does pydantic `min_length=1` not catch `"   "`? Where should the blank check live in the project (function vs model validator)? | open |
 | 2026-10-31 | 1.8 | Why is the usage log line placed *before* `reply_text(response)`? (`raise` on refusal stops the function; billed tokens would go unlogged) | open |
 | 2026-10-31 | 1.8 | Besides the model generating, what is inside the measured latency? (network round trip, queueing, reading input tokens, SDK silent retries) | open |
+| 2026-11-01 | 1.9 | `def add_lead(name, leads={})` called with "Asha" then "Ravi": what does the 2nd call return, and why? What does pydantic `Field(default_factory=...)` fix? (`{'Asha': True, 'Ravi': True}`: the default `{}` is created once at `def` time and shared by every call; `default_factory` calls the function to make a **new** dict for each instance) | open |
+| 2026-11-01 | 1.9 | Why do callers pass a task name, not a model name? One benefit for Phase 4 extraction. (change a task's model in one config line, no route changes; cost per task in logs) | open |
+| 2026-11-01 | 1.9 | `LLM_MODEL=claude-sonnet-5-5`, map `{"chat": "claude-haiku-5-5"}`: which model for `/chat`, which for `task="summary"`? (chat → Haiku, the map wins; summary → Sonnet fallback + warning) | open |
+| 2026-11-01 | 1.9 | Main risk of fallback + warning vs raise, and how you'd notice it in production? (typo runs silently on the default model; spot the WARNING / `model:` in usage logs, alert on it) | open |
+| 2026-11-01 | 1.9 | Why must `task = task or "unknown"` run before `model_for_task(task)`? (the lookup, warning and usage log must all see the same normalised name) | open |
+| 2026-11-01 | 1.9 | In a test, what goes wrong with `settings.llm_model = "x"` instead of `monkeypatch.setattr`? (`settings` is shared, so the fake value leaks into later tests and they depend on run order) | open |
+| 2026-11-01 | 1.9 | `%s` vs `%r` in logging, and why `%s`+args works in `logger.warning` but not in `raise SomeError(...)`? (`%r` = repr, shows quotes so `''`/spaces are visible; exceptions don't format, they store the args as a tuple, so use f-strings there) | open |
 
 ## Drill log
 Current level: **L1** · Passes in a row: 0
@@ -167,19 +243,26 @@ Current level: **L1** · Passes in a row: 0
 | Date | Level | Drill | Result | What to fix / repeat |
 |---|---|---|---|---|
 | 2026-10-27 | L1 | `build_messages(history, new_text)` — return new list, ValueError on blank | given, not done yet | — |
+| 2026-10-31 | L1 | `build_messages(history, new_text)` (re-offered) | **Big fix — solution given.** Try 1: mutated `history` with `append`, no blank check, nested list via `to_claude_messages`, mixed types, docstring claimed system prompt. Try 2 (after seeing the solution): copy fixed with `+`, still no blank check, `chatMessage` lowercase. Final solution given on request; not explained back. | Similar drill next time, written without help: copying vs mutating + validation first (e.g. `add_assistant_reply(history, text)` or `trim_history(history, max_messages)`). Always add the `ValueError` check first. |
 
 ## Weekly build log
 | Week of | Build | Result | Notes |
 |---|---|---|---|
 
-## Progress (session summaries)
-- **2026-10-31 · Phase 1, step 1.8 done** (token/cost/latency logging)
+## Progress (session summaries, demo links)
+- **2026-10-31 · Phase 1, step 1.8 done** (token/cost/latency logging; bea142a, merged into `main` with PR #2 as 46003c0)
   1. `response.usage` gives `input_tokens`/`output_tokens`; the API counts them, not us. "Hi" cost ~208 input tokens because the ~180-token system prompt is sent on every call.
   2. The LLM is stateless: every turn re-sends the whole history, so input cost grows each turn.
   3. Cost = tokens × price per 1M; output is 5× input on Haiku 5.5 ($0.10 / $0.50). One "Hi" ≈ $0.00005.
   4. Latency with `time.perf_counter()` (not `time.time()`), seconds × 1000 = ms; it measures what the user waited (network, queue, retries), not model speed.
   5. Logging style: `%s` placeholders not f-strings, INFO not WARNING for normal events, log before anything that can `raise`; tag calls with `task` and pass it as a keyword argument.
-- (add 5-point session summaries here)
+- **2026-11-01 · Phase 1, step 1.9 done** (model by task from a config map; branch `phase-1/model-per-task`)
+  1. Callers name the task (`"chat"`), config picks the model: `llm_models_by_task` in `config.py`, looked up by `model_for_task` in `llm.py`. Changing a task's model is now one line of config (or `.env` as JSON).
+  2. Unknown task → fall back to `LLM_MODEL` + WARNING (a typo can't 503 the visitor); the risk is a silent wrong model, so the warning names the task and the fallback.
+  3. Mutable defaults: `={}` is created once and shared; pydantic `Field(default_factory=lambda: {...})` makes a new dict per instance.
+  4. Logging uses `%s`/`%r` + args (`%r` shows quotes, so empty or odd keys are visible); exceptions use f-strings because they don't format args.
+  5. Removing a constructor arg can pass startup and crash on the first request (`Depends` builds the client lazily); `monkeypatch` + `caplog` test config lookups and log lines without leaking state.
+- (add 5-point session summaries and demo links here)
 
 ## CLAUDE.md block (copy of what's at the top of the repo CLAUDE.md)
 ```markdown
