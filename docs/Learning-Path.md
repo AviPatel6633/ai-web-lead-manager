@@ -23,7 +23,7 @@ Weekly split: review + drills ~1 h · weekly blank-file build ~1 h · project wo
 | Phases 3–5 + first deploy (step 4.15) = interview core: streaming/LLM theory, extraction + evals, RAG | To re-plan |
 | Phases 6–12: widget, tenancy, analytics, agents, cost lab, production, pilot | To re-plan |
 
-**Status 2026-11-01 (monthly check):** Phase 1 has 8 of 15 steps done (1.1–1.8). Left: two `[me]` steps (1.9, 1.10), four `[cc]` plumbing steps (1.11–1.14) and the README + demo (1.15). Early December still looks realistic, so no dates moved.
+**Status 2026-11-01 (monthly check):** Phase 1 has 9 of 15 steps done (1.1–1.9). Left: one `[me]` step (1.10), four `[cc]` plumbing steps (1.11–1.14) and the README + demo (1.15). Early December still looks realistic, so no dates moved.
 
 **Re-plan needed:** the old dates assumed extraction + evals as Phase 3 by March 2027, RAG and agent side demos by April, and the full project by June–July 2027. Since Decisions #16–17, Phase 3 is streaming/reliability/theory, extraction is Phase 4, RAG is Phase 5 and agents are Phase 9, all inside this project. Set new dates for Phases 3–12 before Phase 2 ends.
 
@@ -114,8 +114,8 @@ Every `[me]` step in Roadmap.md is an "I write it" task; this list tracks Phase 
 - [ ] 1.6 `llm.py`: read `settings.llm_max_tokens` instead of the hard-coded 1024 — committed in b2c67b1; if Claude Code wrote it, redo it as a drill
 - [x] 1.7 `reply_text`: log a warning when `stop_reason == "max_tokens"` (0ede8c6)
 - [x] 1.8 Log input/output tokens + cost + latency per call, tagged by task (Decision #9): I wrote it with hints in 4 small tasks; Claude Code did the final style cleanup and the test fake (bea142a, merged in PR #2)
-- [ ] 1.9 Request model by task name from a config map (Decision #8) ← **next**
-- [ ] 1.10 Retry with exponential backoff + timeout on the LLM call
+- [x] 1.9 Request model by task name from a config map (Decision #8), 2026-11-01
+- [ ] 1.10 Retry with exponential backoff + timeout on the LLM call ← **next**
 - [ ] (no step number) Tweak the system prompt in `prompts.py` and compare 3 test conversations
 
 ### Catch-up: understand what's already built (services/ai)
@@ -229,6 +229,13 @@ Claude asks these in the next review; mark them done when answered correctly. An
 | 2026-10-31 | Drill L1 `build_messages` | Why does pydantic `min_length=1` not catch `"   "`? Where should the blank check live in the project (function vs model validator)? | open |
 | 2026-10-31 | 1.8 | Why is the usage log line placed *before* `reply_text(response)`? (`raise` on refusal stops the function; billed tokens would go unlogged) | open |
 | 2026-10-31 | 1.8 | Besides the model generating, what is inside the measured latency? (network round trip, queueing, reading input tokens, SDK silent retries) | open |
+| 2026-11-01 | 1.9 | `def add_lead(name, leads={})` called with "Asha" then "Ravi": what does the 2nd call return, and why? What does pydantic `Field(default_factory=...)` fix? (`{'Asha': True, 'Ravi': True}`: the default `{}` is created once at `def` time and shared by every call; `default_factory` calls the function to make a **new** dict for each instance) | open |
+| 2026-11-01 | 1.9 | Why do callers pass a task name, not a model name? One benefit for Phase 4 extraction. (change a task's model in one config line, no route changes; cost per task in logs) | open |
+| 2026-11-01 | 1.9 | `LLM_MODEL=claude-sonnet-5-5`, map `{"chat": "claude-haiku-5-5"}`: which model for `/chat`, which for `task="summary"`? (chat → Haiku, the map wins; summary → Sonnet fallback + warning) | open |
+| 2026-11-01 | 1.9 | Main risk of fallback + warning vs raise, and how you'd notice it in production? (typo runs silently on the default model; spot the WARNING / `model:` in usage logs, alert on it) | open |
+| 2026-11-01 | 1.9 | Why must `task = task or "unknown"` run before `model_for_task(task)`? (the lookup, warning and usage log must all see the same normalised name) | open |
+| 2026-11-01 | 1.9 | In a test, what goes wrong with `settings.llm_model = "x"` instead of `monkeypatch.setattr`? (`settings` is shared, so the fake value leaks into later tests and they depend on run order) | open |
+| 2026-11-01 | 1.9 | `%s` vs `%r` in logging, and why `%s`+args works in `logger.warning` but not in `raise SomeError(...)`? (`%r` = repr, shows quotes so `''`/spaces are visible; exceptions don't format, they store the args as a tuple, so use f-strings there) | open |
 
 ## Drill log
 Current level: **L1** · Passes in a row: 0
@@ -249,6 +256,12 @@ Current level: **L1** · Passes in a row: 0
   3. Cost = tokens × price per 1M; output is 5× input on Haiku 5.5 ($0.10 / $0.50). One "Hi" ≈ $0.00005.
   4. Latency with `time.perf_counter()` (not `time.time()`), seconds × 1000 = ms; it measures what the user waited (network, queue, retries), not model speed.
   5. Logging style: `%s` placeholders not f-strings, INFO not WARNING for normal events, log before anything that can `raise`; tag calls with `task` and pass it as a keyword argument.
+- **2026-11-01 · Phase 1, step 1.9 done** (model by task from a config map; branch `phase-1/model-per-task`)
+  1. Callers name the task (`"chat"`), config picks the model: `llm_models_by_task` in `config.py`, looked up by `model_for_task` in `llm.py`. Changing a task's model is now one line of config (or `.env` as JSON).
+  2. Unknown task → fall back to `LLM_MODEL` + WARNING (a typo can't 503 the visitor); the risk is a silent wrong model, so the warning names the task and the fallback.
+  3. Mutable defaults: `={}` is created once and shared; pydantic `Field(default_factory=lambda: {...})` makes a new dict per instance.
+  4. Logging uses `%s`/`%r` + args (`%r` shows quotes, so empty or odd keys are visible); exceptions use f-strings because they don't format args.
+  5. Removing a constructor arg can pass startup and crash on the first request (`Depends` builds the client lazily); `monkeypatch` + `caplog` test config lookups and log lines without leaking state.
 - (add 5-point session summaries and demo links here)
 
 ## CLAUDE.md block (copy of what's at the top of the repo CLAUDE.md)
