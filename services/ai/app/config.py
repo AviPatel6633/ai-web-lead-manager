@@ -1,3 +1,4 @@
+from pydantic import Field
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
@@ -11,6 +12,7 @@ class Settings(BaseSettings):
     llm_model: str = "claude-haiku-5-5"
     ai_service_port: int = 8000
     llm_max_tokens: int = 1024
+    llm_models_by_task: dict[str, str] = Field(default_factory=lambda: {"chat": "claude-haiku-5-5"})
 
 
 settings = Settings()

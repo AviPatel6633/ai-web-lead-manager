@@ -2,7 +2,8 @@ import pytest
 from anthropic.types.beta import BetaMessage
 from fastapi.testclient import TestClient
 
-from app.llm import LLMError, LLMNotConfiguredError, get_llm_client, reply_text
+from app.config import settings
+from app.llm import LLMError, LLMNotConfiguredError, get_llm_client, model_for_task, reply_text
 from app.main import app
 from app.prompts import SYSTEM_PROMPT
 from app.schemas import ChatMessage
@@ -142,3 +143,22 @@ def test_reply_text_does_not_warn_on_normal_reply(caplog):
     reply_text(claude_response([{"type": "text", "text": "Hi"}]))
 
     assert caplog.records == []
+
+
+@pytest.fixture
+def fake_models(monkeypatch):
+    """Point the task map and the default model at fake names for one test."""
+    monkeypatch.setattr(settings, "llm_models_by_task", {"chat": "model-a"})
+    monkeypatch.setattr(settings, "llm_model", "model-default")
+
+
+def test_model_for_task_uses_the_task_map(fake_models, caplog):
+    assert model_for_task("chat") == "model-a"
+    assert caplog.records == []
+
+
+def test_model_for_task_falls_back_to_default_and_warns(fake_models, caplog):
+    assert model_for_task("extract") == "model-default"
+    assert "'extract'" in caplog.text
+    assert "model-default" in caplog.text
+    assert caplog.records[0].levelname == "WARNING"
