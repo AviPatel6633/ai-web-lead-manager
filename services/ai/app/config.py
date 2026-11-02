@@ -12,6 +12,8 @@ class Settings(BaseSettings):
     llm_model: str = "claude-haiku-5-5"
     ai_service_port: int = 8000
     llm_max_tokens: int = 1024
+    llm_timeout_seconds: float = Field(default=20.0, gt=0)
+    llm_max_attempts: int = Field(default=3, ge=1)
     llm_models_by_task: dict[str, str] = Field(default_factory=lambda: {"chat": "claude-haiku-5-5"})
 
 

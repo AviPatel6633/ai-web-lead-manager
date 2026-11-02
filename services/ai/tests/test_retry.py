@@ -1,0 +1,121 @@
+import asyncio
+from types import SimpleNamespace
+
+import anthropic
+import httpx
+import pytest
+
+from app import llm
+from app.llm import ClaudeClient, LLMError, backoff_delay, is_retryable
+from app.schemas import ChatMessage
+
+REQUEST = httpx.Request("POST", "https://api.anthropic.com/v1/messages")
+
+
+def status_error(code: int) -> anthropic.APIStatusError:
+    return anthropic.APIStatusError(
+        f"HTTP {code}", response=httpx.Response(code, request=REQUEST), body=None
+    )
+
+
+class FakeMessages:
+    """Stands in for the SDK's `beta.messages`: raises the queued errors, then returns a reply."""
+
+    def __init__(self, errors: list[Exception], reply: object = "reply"):
+        self.errors = list(errors)
+        self.reply = reply
+        self.calls = 0
+
+    async def create(self, **request):
+        self.calls += 1
+        if self.errors:
+            raise self.errors.pop(0)
+        return self.reply
+
+
+def make_client(fake: FakeMessages, max_attempts: int = 3) -> ClaudeClient:
+    client = ClaudeClient(api_key="test", max_tokens=100, timeout=1.0, max_attempts=max_attempts)
+    client._client = SimpleNamespace(beta=SimpleNamespace(messages=fake))
+    return client
+
+
+@pytest.fixture
+def sleeps(monkeypatch):
+    """Record backoff waits instead of really sleeping."""
+    waits: list[float] = []
+
+    async def fake_sleep(seconds: float) -> None:
+        waits.append(seconds)
+
+    monkeypatch.setattr(llm.asyncio, "sleep", fake_sleep)
+    return waits
+
+
+@pytest.mark.parametrize(
+    ("error", "expected"),
+    [
+        (anthropic.APIConnectionError(request=REQUEST), True),
+        (anthropic.APITimeoutError(request=REQUEST), True),
+        (status_error(408), True),
+        (status_error(409), True),
+        (status_error(429), True),
+        (status_error(500), True),
+        (status_error(529), True),
+        (status_error(400), False),
+        (status_error(401), False),
+        (status_error(403), False),
+        (status_error(404), False),
+        (ValueError("oops"), False),
+    ],
+)
+def test_is_retryable(error, expected):
+    assert is_retryable(error) is expected
+
+
+@pytest.mark.parametrize(
+    ("attempt", "low", "high"),
+    [(1, 0.25, 0.5), (2, 0.5, 1.0), (3, 1.0, 2.0), (5, 4.0, 8.0), (10, 4.0, 8.0)],
+)
+def test_backoff_delay_doubles_and_caps(attempt, low, high):
+    for _ in range(50):
+        assert low <= backoff_delay(attempt) <= high
+
+
+def test_retries_temporary_errors_then_succeeds(sleeps):
+    fake = FakeMessages([status_error(529), anthropic.APIConnectionError(request=REQUEST)])
+
+    result = asyncio.run(make_client(fake)._create_with_retries(model="m"))
+
+    assert result == "reply"
+    assert fake.calls == 3
+    assert len(sleeps) == 2
+
+
+def test_gives_up_after_max_attempts(sleeps):
+    fake = FakeMessages([status_error(529)] * 5)
+
+    with pytest.raises(anthropic.APIStatusError):
+        asyncio.run(make_client(fake, max_attempts=3)._create_with_retries(model="m"))
+
+    assert fake.calls == 3
+    assert len(sleeps) == 2
+
+
+def test_does_not_retry_bad_api_key(sleeps):
+    fake = FakeMessages([status_error(401)])
+
+    with pytest.raises(anthropic.APIStatusError):
+        asyncio.run(make_client(fake)._create_with_retries(model="m"))
+
+    assert fake.calls == 1
+    assert sleeps == []
+
+
+def test_generate_turns_final_failure_into_llm_error(sleeps):
+    fake = FakeMessages([status_error(529)] * 3)
+    messages = [ChatMessage(role="user", content="Hi")]
+
+    with pytest.raises(LLMError):
+        asyncio.run(make_client(fake).generate("system", messages, task="chat"))
+
+    assert fake.calls == 3

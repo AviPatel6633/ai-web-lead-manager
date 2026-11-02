@@ -1,5 +1,7 @@
+import asyncio
 import logging
 from functools import lru_cache
+import random
 from typing import Protocol
 import time
 
@@ -30,6 +32,22 @@ def model_for_task(task: str) -> str:
         logger.warning("No model configured for task %r, using %s", task, settings.llm_model)
         return settings.llm_model
     return model
+
+
+def is_retryable(exc: Exception) -> bool:
+    """True if the error is temporary and the same request may work on a retry."""
+    if isinstance(exc, anthropic.APIConnectionError):
+        return True
+    if isinstance(exc, anthropic.APIStatusError):
+        return exc.status_code in (408, 409, 429) or exc.status_code >= 500
+    return False
+
+
+def backoff_delay(attempt: int) -> float:
+    """Seconds to wait after a failed attempt: doubles each time, capped at 8s, with jitter."""
+    delay = 0.5 * 2 ** (attempt - 1)
+    delay = min(delay, 8)
+    return delay * random.uniform(0.5, 1.0)
 
 
 class LLMError(Exception):
@@ -63,9 +81,28 @@ def reply_text(response: BetaMessage) -> str:
 
 
 class ClaudeClient:
-    def __init__(self, api_key: str, max_tokens: int) -> None:
-        self._client = anthropic.AsyncAnthropic(api_key=api_key)
+    def __init__(self, api_key: str, max_tokens: int, timeout: float, max_attempts: int) -> None:
+        self._client = anthropic.AsyncAnthropic(api_key=api_key, timeout=timeout, max_retries=0)
         self._max_tokens = max_tokens
+        self._max_attempts = max_attempts
+
+    async def _create_with_retries(self, **request) -> BetaMessage:
+        """Call Claude, retrying temporary errors with exponential backoff."""
+        for attempt in range(1, self._max_attempts + 1):
+            try:
+                return await self._client.beta.messages.create(**request)
+            except anthropic.APIError as exc:
+                if not is_retryable(exc) or attempt == self._max_attempts:
+                    raise
+                delay = backoff_delay(attempt)
+                logger.warning(
+                    "Claude API call failed (attempt %d/%d): %s. Retrying in %.1f seconds...",
+                    attempt,
+                    self._max_attempts,
+                    exc,
+                    delay,
+                )
+                await asyncio.sleep(delay)
 
     async def generate(self, system: str, messages: list[ChatMessage], task: str) -> str:
         task = task or "unknown"
@@ -79,7 +116,7 @@ class ClaudeClient:
         start = time.perf_counter()
 
         try:
-            response = await self._client.beta.messages.create(
+            response = await self._create_with_retries(
                 model=model,
                 max_tokens=self._max_tokens,
                 system=system,
@@ -125,4 +162,6 @@ def get_llm_client() -> LLMClient:
     return ClaudeClient(
         api_key=settings.llm_api_key,
         max_tokens=settings.llm_max_tokens,
+        timeout=settings.llm_timeout_seconds,
+        max_attempts=settings.llm_max_attempts,
     )
