@@ -3,7 +3,7 @@ from anthropic.types.beta import BetaMessage
 from fastapi.testclient import TestClient
 
 from app.config import settings
-from app.llm import LLMError, LLMNotConfiguredError, get_llm_client, model_for_task, reply_text
+from app.llm import LLMError, LLMNotConfiguredError, LLMTimeoutError, get_llm_client, model_for_task, reply_text
 from app.main import app
 from app.prompts import SYSTEM_PROMPT
 from app.schemas import ChatMessage
@@ -96,6 +96,15 @@ def test_chat_returns_502_when_llm_fails(use_llm):
 
     assert response.status_code == 502
     assert response.json() == {"detail": "LLM request failed"}
+
+
+def test_chat_returns_504_when_llm_times_out(use_llm):
+    use_llm(FakeLLM(error=LLMTimeoutError("slow")))
+
+    response = client.post("/chat", json=say("Hi"))
+
+    assert response.status_code == 504
+    assert response.json() == {"detail": "LLM request timed out"}
 
 
 def test_chat_returns_503_when_llm_not_configured(use_llm):

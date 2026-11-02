@@ -126,7 +126,7 @@ Web (run from `apps\web`; first time: `npm install`):
 ```cmd
 npm run dev
 npm test
-npx vitest run tests/App.test.tsx -t "shows the error"
+npx vitest run tests/App.test.tsx -t "friendly error"
 npm run typecheck
 npm run build
 ```

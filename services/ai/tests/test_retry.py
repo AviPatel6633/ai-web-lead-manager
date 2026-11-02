@@ -6,7 +6,7 @@ import httpx
 import pytest
 
 from app import llm
-from app.llm import ClaudeClient, LLMError, backoff_delay, is_retryable
+from app.llm import ClaudeClient, LLMError, LLMTimeoutError, backoff_delay, is_retryable
 from app.schemas import ChatMessage
 
 REQUEST = httpx.Request("POST", "https://api.anthropic.com/v1/messages")
@@ -116,6 +116,16 @@ def test_generate_turns_final_failure_into_llm_error(sleeps):
     messages = [ChatMessage(role="user", content="Hi")]
 
     with pytest.raises(LLMError):
+        asyncio.run(make_client(fake).generate("system", messages, task="chat"))
+
+    assert fake.calls == 3
+
+
+def test_generate_turns_final_timeout_into_llm_timeout_error(sleeps):
+    fake = FakeMessages([anthropic.APITimeoutError(request=REQUEST)] * 3)
+    messages = [ChatMessage(role="user", content="Hi")]
+
+    with pytest.raises(LLMTimeoutError):
         asyncio.run(make_client(fake).generate("system", messages, task="chat"))
 
     assert fake.calls == 3

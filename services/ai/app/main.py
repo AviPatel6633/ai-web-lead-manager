@@ -4,7 +4,7 @@ from typing import Annotated
 from fastapi import Depends, FastAPI, Request
 from fastapi.responses import JSONResponse
 
-from app.llm import LLMClient, LLMError, LLMNotConfiguredError, get_llm_client
+from app.llm import LLMClient, LLMError, LLMNotConfiguredError, LLMTimeoutError, get_llm_client
 from app.prompts import SYSTEM_PROMPT
 from app.schemas import ChatRequest, ChatResponse
 
@@ -19,6 +19,13 @@ app = FastAPI(title="AI Web Lead Manager - AI service")
 async def llm_not_configured(request: Request, exc: LLMNotConfiguredError) -> JSONResponse:
     logger.error("LLM not configured: %s", exc)
     return JSONResponse(status_code=503, content={"detail": "LLM is not configured"})
+
+
+# FastAPI picks the most specific handler, so this wins over LLMError below.
+@app.exception_handler(LLMTimeoutError)
+async def llm_timed_out(request: Request, exc: LLMTimeoutError) -> JSONResponse:
+    logger.error("LLM call timed out: %s", exc)
+    return JSONResponse(status_code=504, content={"detail": "LLM request timed out"})
 
 
 @app.exception_handler(LLMError)

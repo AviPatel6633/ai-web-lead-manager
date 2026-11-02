@@ -45,6 +45,10 @@ export function createApp({ config, fetch: fetchFn = fetch }: AppDeps) {
       res.status(502).json({ detail: "AI service returned an invalid response" });
       return;
     }
+    // The web shows visitors a friendly message, so the real reason is only visible here.
+    if (upstream.status >= 500) {
+      console.error(`AI service returned ${upstream.status}:`, body);
+    }
     res.status(upstream.status).json(body);
   });
 

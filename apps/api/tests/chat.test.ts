@@ -1,5 +1,5 @@
 import request from "supertest";
-import { describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { createApp } from "../src/app.js";
 import type { Config } from "../src/config.js";
 
@@ -17,6 +17,10 @@ function jsonResponse(status: number, body: unknown): Response {
     headers: { "content-type": "application/json" },
   });
 }
+
+afterEach(() => {
+  vi.restoreAllMocks();
+});
 
 describe("GET /api/health", () => {
   it("returns ok", async () => {
@@ -40,7 +44,7 @@ describe("POST /api/chat", () => {
     expect(JSON.parse(init.body)).toEqual({ messages });
   });
 
-  it.each([422, 502, 503])("passes AI service status %i through", async (status) => {
+  it.each([422, 502, 503, 504])("passes AI service status %i through", async (status) => {
     const fakeFetch = vi.fn().mockResolvedValue(jsonResponse(status, { detail: "x" }));
     const res = await request(createApp({ config, fetch: fakeFetch }))
       .post("/api/chat")
@@ -48,6 +52,18 @@ describe("POST /api/chat", () => {
 
     expect(res.status).toBe(status);
     expect(res.body).toEqual({ detail: "x" });
+  });
+
+  it("logs the reason when the AI service returns a 5xx", async () => {
+    const consoleError = vi.spyOn(console, "error").mockImplementation(() => {});
+    const fakeFetch = vi
+      .fn()
+      .mockResolvedValue(jsonResponse(503, { detail: "LLM is not configured" }));
+    await request(createApp({ config, fetch: fakeFetch })).post("/api/chat").send({ messages });
+
+    expect(consoleError).toHaveBeenCalledWith("AI service returned 503:", {
+      detail: "LLM is not configured",
+    });
   });
 
   it("returns 502 when the AI service is unreachable", async () => {

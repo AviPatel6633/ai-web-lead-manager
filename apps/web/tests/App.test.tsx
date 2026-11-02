@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { cleanup, fireEvent, render, screen } from "@testing-library/react";
-import { App } from "../src/App";
+import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { App, SLOW_AFTER_MS } from "../src/App";
+import { MESSAGES } from "../src/api";
 
 function mockFetch(status: number, body: unknown) {
   const fn = vi.fn(async () => new Response(JSON.stringify(body), { status }));
@@ -16,6 +17,8 @@ function send(text: string) {
 afterEach(() => {
   cleanup();
   vi.unstubAllGlobals();
+  vi.restoreAllMocks();
+  vi.useRealTimers();
 });
 
 describe("App", () => {
@@ -34,14 +37,45 @@ describe("App", () => {
     });
   });
 
-  it("shows the error and keeps the text when the request fails", async () => {
-    mockFetch(504, { detail: "AI service timed out" });
+  it.each([
+    [504, MESSAGES.timeout],
+    [502, MESSAGES.unavailable],
+    [503, MESSAGES.unavailable],
+    [500, MESSAGES.unavailable],
+    [422, MESSAGES.rejected],
+    [418, MESSAGES.unknown],
+  ])("shows a friendly error for status %i and keeps the text", async (status, message) => {
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    mockFetch(status, { detail: "AI service timed out" });
     render(<App />);
 
     send("Hello");
 
-    expect((await screen.findByRole("alert")).textContent).toBe("AI service timed out");
+    expect((await screen.findByRole("alert")).textContent).toBe(message);
     expect((screen.getByLabelText("Message") as HTMLTextAreaElement).value).toBe("Hello");
     expect(screen.queryByText("Hello", { selector: "li" })).toBeNull();
+  });
+
+  it("shows the unavailable message when the API can't be reached", async () => {
+    const consoleError = vi.spyOn(console, "error").mockImplementation(() => {});
+    vi.stubGlobal("fetch", vi.fn().mockRejectedValue(new TypeError("Failed to fetch")));
+    render(<App />);
+
+    send("Hello");
+
+    expect((await screen.findByRole("alert")).textContent).toBe(MESSAGES.unavailable);
+    expect(consoleError).toHaveBeenCalledWith("Chat request failed:", expect.any(TypeError));
+  });
+
+  it("says it's still thinking when the reply is slow", () => {
+    vi.useFakeTimers();
+    vi.stubGlobal("fetch", vi.fn(() => new Promise(() => {}))); // never answers
+    render(<App />);
+
+    send("Hello");
+    expect(screen.getByText("Thinking…")).toBeTruthy();
+
+    act(() => vi.advanceTimersByTime(SLOW_AFTER_MS));
+    expect(screen.getByText(/Still thinking/)).toBeTruthy();
   });
 });

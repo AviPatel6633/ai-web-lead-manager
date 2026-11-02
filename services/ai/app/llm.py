@@ -54,6 +54,10 @@ class LLMError(Exception):
     """The LLM provider failed or returned nothing usable."""
 
 
+class LLMTimeoutError(LLMError):
+    """Every attempt to call the LLM provider timed out."""
+
+
 class LLMNotConfiguredError(Exception):
     """The LLM provider or API key is missing or rejected."""
 
@@ -131,6 +135,9 @@ class ClaudeClient:
             raise LLMError(f"Claude rate limit hit: {exc}") from exc
         except anthropic.APIStatusError as exc:
             raise LLMError(f"Claude returned HTTP {exc.status_code}: {exc}") from exc
+        # APITimeoutError is a child of APIConnectionError, so it must come first.
+        except anthropic.APITimeoutError as exc:
+            raise LLMTimeoutError(f"Claude timed out: {exc}") from exc
         except anthropic.APIConnectionError as exc:
             raise LLMError(f"Could not reach Claude: {exc}") from exc
 
