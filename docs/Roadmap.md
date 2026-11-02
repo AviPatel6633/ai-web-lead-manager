@@ -36,9 +36,9 @@ Learn first: how LLM APIs work · tokens and pricing · prompt basics · keys se
 - [x] 1.6 `[cc]` AI service merged into `main` via PR #1 (fa82990) and PR #2 (46003c0, 2026-10-31); `llm.py` reads `settings.llm_max_tokens` (b2c67b1)
 - [x] 1.7 `[me]` Warn when a reply is cut off at `max_tokens` (0ede8c6, merged in PR #2)
 - [x] 1.8 `[me]` Log input/output tokens + cost + latency per call, tagged by task (Decision #9): `estimate_cost` + `PRICES_PER_MTOK` in `llm.py`, `task="chat"` from `main.py` (bea142a, merged in PR #2, 2026-10-31)
-- [x] 1.9 `[me]` Request model by task name from a config map (Decision #8): `llm_models_by_task` in `config.py`, `model_for_task` in `llm.py` (falls back to `LLM_MODEL` with a warning), model in the usage log, 2 tests (branch `phase-1/model-per-task`, 2026-11-01)
-- [x] 1.10 `[me]` Retry with exponential backoff + timeout on the LLM call (rate limits, 5xx): `is_retryable`, `backoff_delay`, `ClaudeClient._create_with_retries` in `llm.py`; SDK `max_retries=0`; `LLM_TIMEOUT_SECONDS` / `LLM_MAX_ATTEMPTS` in `config.py`; `tests/test_retry.py` (branch `phase-1/retry-backoff`, 2026-11-02; check questions moved to the next review)
-- [ ] 1.11 `[cc]` **Now:** Scaffold `apps/api` (Express + TS): `/api/chat` proxies to `AI_SERVICE_URL`
+- [x] 1.9 `[me]` Request model by task name from a config map (Decision #8): `llm_models_by_task` in `config.py`, `model_for_task` in `llm.py` (falls back to `LLM_MODEL` with a warning), model in the usage log, 2 tests (b085297, merged in PR #3 as 9364be7, 2026-11-01)
+- [x] 1.10 `[me]` Retry with exponential backoff + timeout on the LLM call (rate limits, 5xx): `is_retryable`, `backoff_delay`, `ClaudeClient._create_with_retries` in `llm.py`; SDK `max_retries=0`; `LLM_TIMEOUT_SECONDS` / `LLM_MAX_ATTEMPTS` in `config.py`; `tests/test_retry.py` (46da4e3 on branch `phase-1/retry-backoff`, not merged yet, 2026-11-02; 7 check questions moved to the next review; Decisions #25–26)
+- [ ] 1.11 `[cc]` **Now:** Scaffold `apps/api` (Express + TS): `/api/chat` proxies to `AI_SERVICE_URL` (its timeout must be longer than the AI service's worst case, ~61 s, Decision #26)
 - [ ] 1.12 `[cc]` Scaffold `apps/web` (React + Vite + TS): simple chat page
 - [ ] 1.13 `[cc]` `.env` handling across the three apps; `.env.example` complete
 - [ ] 1.14 `[cc]` Friendly errors when the Python service is down or slow
@@ -46,7 +46,9 @@ Learn first: how LLM APIs work · tokens and pricing · prompt basics · keys se
 - [x] Commit + push the v2 learning block in `CLAUDE.md` (6354bad)
 - [x] Commit + push the 2026-10-31 docs sync: `docs/Roadmap.md`, `docs/Learning-Path.md`, `CLAUDE.md`, `docs/README.md` (dafafd6)
 - [x] Open the second PR from `phase-1/ai-service` into `main` (PR #2, merged 2026-10-31 as 46003c0)
-- [ ] Commit + push the 2026-11-01 docs sync: `docs/Roadmap.md`, `docs/Learning-Path.md`
+- [x] Commit + push the 2026-11-01 docs sync: `docs/Roadmap.md`, `docs/Learning-Path.md` (4bc5597)
+- [x] Merge PR #3 (`phase-1/model-per-task`, step 1.9) into `main` (9364be7, 2026-11-01)
+- [ ] Commit + push the 2026-11-02 docs fixes, then open + merge the PR from `phase-1/retry-backoff` (step 1.10) into `main`
 - [ ] Learning walkthrough of `services/ai` file by file (checklist in Learning-Path.md)
 
 ## Phase 2 — Conversations persist + dev workflow
