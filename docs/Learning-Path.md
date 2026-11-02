@@ -23,7 +23,7 @@ Weekly split: review + drills ~1 h · weekly blank-file build ~1 h · project wo
 | Phases 3–5 + first deploy (step 4.15) = interview core: streaming/LLM theory, extraction + evals, RAG | To re-plan |
 | Phases 6–12: widget, tenancy, analytics, agents, cost lab, production, pilot | To re-plan |
 
-**Status 2026-11-02:** Phase 1 has 14 of 15 steps done (1.1–1.14); the full round trip web → api → ai → Claude works in the browser. Left: the README run guide + demo (1.15, `[lead]`). Early December still looks realistic, so no dates moved. (Monthly check on 2026-11-01: 9 of 15 done, no dates moved.)
+**Status 2026-11-02:** Phase 1 has 14 of 15 steps done (1.1–1.14); the full round trip web → api → ai → Claude works in the browser. Left: only the recorded demo (1.15, `[lead]`); the README run guide is on `main`. That's about a month ahead of the early-December target. Later dates haven't been moved yet (see the re-plan note below). (Monthly check on 2026-11-01: 9 of 15 done, no dates moved.)
 
 **Re-plan needed:** the old dates assumed extraction + evals as Phase 3 by March 2027, RAG and agent side demos by April, and the full project by June–July 2027. Since Decisions #16–17, Phase 3 is streaming/reliability/theory, extraction is Phase 4, RAG is Phase 5 and agents are Phase 9, all inside this project. Set new dates for Phases 3–12 before Phase 2 ends.
 
@@ -133,9 +133,9 @@ Ask Claude Code: "Explain services/ai file by file in learning mode, starting wi
 - [ ] How LLM APIs work: messages, roles, temperature, max tokens, stop_reason
 - [ ] Tokens and pricing: input vs output tokens, cost per conversation (built in step 1.8; two 1.8 questions still open, and the first weekly build covers writing it without AI)
 - [ ] Prompt basics: clear instructions, examples, output format
-- [ ] Keeping API keys server-side; why the browser never calls the LLM
+- [ ] Keeping API keys server-side; why the browser never calls the LLM (built in 1.11–1.13: only `services/ai/.env` holds the key; `VITE_*` values end up in the browser bundle)
 - [ ] Python for AI: type hints, pydantic, async/await
-- [ ] Retries, backoff and timeouts for API calls
+- [ ] Retries, backoff and timeouts for API calls (built in 1.10, timeout chain in 1.14; 7 questions open in the Review queue)
 
 ### Phase 2 — Persistence
 - [ ] Context windows and conversation memory; truncation vs summarization
@@ -263,19 +263,19 @@ Current level: **L1** · Passes in a row: 0
   3. Cost = tokens × price per 1M; output is 5× input on Haiku 5.5 ($0.10 / $0.50). One "Hi" ≈ $0.00005.
   4. Latency with `time.perf_counter()` (not `time.time()`), seconds × 1000 = ms; it measures what the user waited (network, queue, retries), not model speed.
   5. Logging style: `%s` placeholders not f-strings, INFO not WARNING for normal events, log before anything that can `raise`; tag calls with `task` and pass it as a keyword argument.
-- **2026-11-01 · Phase 1, step 1.9 done** (model by task from a config map; branch `phase-1/model-per-task`)
+- **2026-11-01 · Phase 1, step 1.9 done** (model by task from a config map; merged in PR #3)
   1. Callers name the task (`"chat"`), config picks the model: `llm_models_by_task` in `config.py`, looked up by `model_for_task` in `llm.py`. Changing a task's model is now one line of config (or `.env` as JSON).
   2. Unknown task → fall back to `LLM_MODEL` + WARNING (a typo can't 503 the visitor); the risk is a silent wrong model, so the warning names the task and the fallback.
   3. Mutable defaults: `={}` is created once and shared; pydantic `Field(default_factory=lambda: {...})` makes a new dict per instance.
   4. Logging uses `%s`/`%r` + args (`%r` shows quotes, so empty or odd keys are visible); exceptions use f-strings because they don't format args.
   5. Removing a constructor arg can pass startup and crash on the first request (`Depends` builds the client lazily); `monkeypatch` + `caplog` test config lookups and log lines without leaking state.
-- **2026-11-02 · Phase 1, step 1.10 done** (retry + backoff + timeout; branch `phase-1/retry-backoff`)
+- **2026-11-02 · Phase 1, step 1.10 done** (retry + backoff + timeout; merged in PR #5)
   1. Temporary errors (connection/timeout, 408, 409, 429, 5xx) are worth a retry; permanent ones (400, 401, 403, 404) are not. `is_retryable` checks the class with `isinstance`, then the number with `status_code`.
   2. Exponential backoff doubles the wait (0.5, 1, 2 … capped at 8s); jitter (`random.uniform(0.5, 1.0)`) spreads clients out. Linear (`0.5 * attempt`) is not exponential.
   3. The SDK already retries (default 2) and waits up to 10 minutes; we set `max_retries=0` and `timeout=20` so our loop is the only one and it shows in the logs.
   4. Bare `raise` re-raises the original error so `generate` still maps it to 502/503; `await asyncio.sleep` pauses one request, `time.sleep` freezes the server.
   5. Worst case ≈ 61s per `/chat`; we ignore `retry-after`, and retries are only safe because chat has no side effects (idempotency).
-- **2026-11-02 · Phase 1, steps 1.11–1.14 done (`[cc]` plumbing, light routine)**: Express API proxy (PR #6), React chat page (PR #7), per-service `.env` files (1.13) and friendly errors (1.14) on branch `phase-1/env-handling`. Takeaways: timeouts get longer at each layer (AI ~61 s < API 65 s < browser 70 s); visitors see friendly text while the technical reason goes to logs; `except` order matters for child classes (`APITimeoutError` before `APIConnectionError`).
+- **2026-11-02 · Phase 1, steps 1.11–1.14 done (`[cc]` plumbing, light routine)**: Express API proxy (PR #6), React chat page (PR #7), per-service `.env` files (1.13) and friendly errors (1.14), merged in PR #8; README run guide on `main` (8ed38b9). Takeaways: timeouts get longer at each layer (AI ~61 s < API 65 s < browser 70 s); visitors see friendly text while the technical reason goes to logs; `except` order matters for child classes (`APITimeoutError` before `APIConnectionError`).
 - (add 5-point session summaries and demo links here)
 
 ## CLAUDE.md block (copy of what's at the top of the repo CLAUDE.md)
