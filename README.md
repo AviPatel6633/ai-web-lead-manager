@@ -30,4 +30,4 @@ py -3.14 -m venv .venv
 .venv\Scripts\activate
 ```
 
-Copy `.env.example` values into a `.env` in each service. Never commit `.env`.
+Each service has its own `.env.example`. Copy it to `.env` in the same folder (`services/ai`, `apps/api`, and optionally `apps/web`). There is no root `.env`. The LLM key goes only in `services/ai/.env`. Never commit `.env`.
