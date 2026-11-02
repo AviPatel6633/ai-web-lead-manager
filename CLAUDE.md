@@ -54,7 +54,7 @@ AI Web Lead Manager: a lead qualification SaaS. A chatbot on a website talks to 
 
 ## Current state
 
-The project is in Phase 1. `services/ai` has a FastAPI skeleton. `apps/web` and `apps/api` still hold only `.gitkeep` placeholders, so they have no commands yet. Don't invent any. When a service gets its tooling (`package.json`, `pyproject.toml`, etc.), add its real commands to this file, including how to run a single test.
+The project is in Phase 1. `services/ai` has a FastAPI skeleton. `apps/api` has an Express 5 + TypeScript scaffold that proxies `/api/chat` to the AI service. `apps/web` still holds only a `.gitkeep` placeholder, so it has no commands yet. Don't invent any. When a service gets its tooling (`package.json`, `pyproject.toml`, etc.), add its real commands to this file, including how to run a single test.
 
 A copy of the roadmap is in `docs/Roadmap.md`; the decision log (Decisions.md) lives only in the Claude project. `docs/` is also for architecture notes, API contracts and decision records as they're written.
 
@@ -99,6 +99,18 @@ pytest tests/test_health.py::test_health_returns_ok
 ```
 
 The first runs the dev server, the second runs all tests, the third runs a single test.
+
+API (run from `apps\api`; first time: `npm install`):
+
+```cmd
+npm run dev
+npm test
+npx vitest run tests/chat.test.ts -t "returns 504"
+npm run typecheck
+npm run build
+```
+
+`npm run dev` watches and reloads `src/server.ts` on port 4000. `npm test` runs all tests (Vitest + supertest, with a fake `fetch` so no AI service is needed). The third command runs a single test by name. `npm run build` compiles to `dist/` and `npm start` runs it.
 
 ## Conventions
 
