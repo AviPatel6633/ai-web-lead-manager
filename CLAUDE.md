@@ -73,7 +73,7 @@ Request flow (Phase 1): `web → api → ai → LLM provider`.
 Rules that span services:
 - **Only `services/ai` holds the LLM API key and talks to the LLM provider.** `apps/api` reaches the LLM only through the AI service (`AI_SERVICE_URL`), and `apps/web` only through `apps/api`.
 - **Only `VITE_*` variables reach the browser.** Never put secrets in `apps/web` env vars.
-- Each service has its own `.env`. The root `.env.example` lists the variables for every service. Default ports: AI service 8000, API 4000.
+- Each service has its own `.env` next to its own `.env.example` (`services/ai`, `apps/api`, `apps/web`); there is no root `.env`. Each service finds its `.env` from its source file's location, not the current folder. Default ports: AI service 8000, API 4000.
 
 ## Local setup
 
@@ -87,6 +87,15 @@ py -3.14 -m venv .venv
 .venv\Scripts\activate
 pip install -r requirements-dev.txt
 ```
+
+Env files (once per clone; then put your key in `services\ai\.env`):
+
+```cmd
+copy services\ai\.env.example services\ai\.env
+copy apps\api\.env.example apps\api\.env
+```
+
+`apps\web\.env` is optional (only to change `VITE_API_URL`).
 
 ## Commands
 
