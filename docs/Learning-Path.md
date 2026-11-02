@@ -115,7 +115,7 @@ Every `[me]` step in Roadmap.md is an "I write it" task; this list tracks Phase 
 - [x] 1.7 `reply_text`: log a warning when `stop_reason == "max_tokens"` (0ede8c6)
 - [x] 1.8 Log input/output tokens + cost + latency per call, tagged by task (Decision #9): I wrote it with hints in 4 small tasks; Claude Code did the final style cleanup and the test fake (bea142a, merged in PR #2)
 - [x] 1.9 Request model by task name from a config map (Decision #8), 2026-11-01
-- [ ] 1.10 Retry with exponential backoff + timeout on the LLM call ← **next**
+- [x] 1.10 Retry with exponential backoff + timeout on the LLM call, 2026-11-02: I wrote `is_retryable` (solution given after 2 tries), `backoff_delay` and the loop; Claude Code fixed the wiring (the loop called itself) and wrote the tests
 - [ ] (no step number) Tweak the system prompt in `prompts.py` and compare 3 test conversations
 
 ### Catch-up: understand what's already built (services/ai)
@@ -236,6 +236,13 @@ Claude asks these in the next review; mark them done when answered correctly. An
 | 2026-11-01 | 1.9 | Why must `task = task or "unknown"` run before `model_for_task(task)`? (the lookup, warning and usage log must all see the same normalised name) | open |
 | 2026-11-01 | 1.9 | In a test, what goes wrong with `settings.llm_model = "x"` instead of `monkeypatch.setattr`? (`settings` is shared, so the fake value leaks into later tests and they depend on run order) | open |
 | 2026-11-01 | 1.9 | `%s` vs `%r` in logging, and why `%s`+args works in `logger.warning` but not in `raise SomeError(...)`? (`%r` = repr, shows quotes so `''`/spaces are visible; exceptions don't format, they store the args as a tuple, so use f-strings there) | open |
+| 2026-11-02 | 1.10 | Claude takes 25s and the timeout is 20s: which error class is raised, and does `is_retryable` return True? (`APITimeoutError`, a child of `APIConnectionError`, so `isinstance` matches it: True) | open |
+| 2026-11-02 | 1.10 | Why `await asyncio.sleep` and not `time.sleep` in the retry loop? (`time.sleep` blocks the event loop, so every visitor and `/health` freeze; `asyncio.sleep` pauses only this request) | open |
+| 2026-11-02 | 1.10 | SDK `max_retries` vs our `max_attempts`: why must the SDK get 0? (otherwise retries stack: 3 attempts × 3 SDK calls = up to 9 calls, and the SDK's retries are invisible in logs) | open |
+| 2026-11-02 | 1.10 | Why is a 401 not retried, and what would the visitor feel if it were? (bad key fails the same way every time; they'd wait through all backoff for a 503 we knew about on call 1) | open |
+| 2026-11-02 | 1.10 | Delays for attempts 1, 2, 3, 10 without jitter, and why jitter? (0.5, 1, 2, 8 capped; spreads many clients' retries so they don't all hit at the same moment) | open |
+| 2026-11-02 | 1.10 | Explain `_create_with_retries` line by line: why `return` inside `try`, why a bare `raise`, why catch `anthropic.APIError` not `Exception`? (first success leaves; bare `raise` keeps the original error so `generate` maps it to 502/503; narrow except lets our own bugs surface) | open |
+| 2026-11-02 | 1.10 | Worst-case wait for one `/chat` with 20s timeout and 3 attempts, and why it matters for step 1.14? (~3×20 + ~1.5s ≈ 61s; the Node API timeout must be longer) | open |
 
 ## Drill log
 Current level: **L1** · Passes in a row: 0
@@ -262,6 +269,12 @@ Current level: **L1** · Passes in a row: 0
   3. Mutable defaults: `={}` is created once and shared; pydantic `Field(default_factory=lambda: {...})` makes a new dict per instance.
   4. Logging uses `%s`/`%r` + args (`%r` shows quotes, so empty or odd keys are visible); exceptions use f-strings because they don't format args.
   5. Removing a constructor arg can pass startup and crash on the first request (`Depends` builds the client lazily); `monkeypatch` + `caplog` test config lookups and log lines without leaking state.
+- **2026-11-02 · Phase 1, step 1.10 done** (retry + backoff + timeout; branch `phase-1/retry-backoff`)
+  1. Temporary errors (connection/timeout, 408, 409, 429, 5xx) are worth a retry; permanent ones (400, 401, 403, 404) are not. `is_retryable` checks the class with `isinstance`, then the number with `status_code`.
+  2. Exponential backoff doubles the wait (0.5, 1, 2 … capped at 8s); jitter (`random.uniform(0.5, 1.0)`) spreads clients out. Linear (`0.5 * attempt`) is not exponential.
+  3. The SDK already retries (default 2) and waits up to 10 minutes; we set `max_retries=0` and `timeout=20` so our loop is the only one and it shows in the logs.
+  4. Bare `raise` re-raises the original error so `generate` still maps it to 502/503; `await asyncio.sleep` pauses one request, `time.sleep` freezes the server.
+  5. Worst case ≈ 61s per `/chat`; we ignore `retry-after`, and retries are only safe because chat has no side effects (idempotency).
 - (add 5-point session summaries and demo links here)
 
 ## CLAUDE.md block (copy of what's at the top of the repo CLAUDE.md)
