@@ -42,14 +42,14 @@ Learn first: how LLM APIs work · tokens and pricing · prompt basics · keys se
 - [x] 1.12 `[cc]` Scaffold `apps/web` (React + Vite + TS): simple chat page, Vite proxies `/api` to `apps/api` (896838a, merged in PR #7, 2026-11-02)
 - [x] 1.13 `[cc]` `.env` handling across the three apps: one `.env.example` per service, each `.env` found from the service's own folder, config validated at startup (145b568, branch `phase-1/env-handling`, 2026-11-02)
 - [x] 1.14 `[cc]` Friendly errors when the Python service is down or slow: visitor messages by status, "Still thinking…" after 10 s, browser timeout 70 s, Claude timeouts → 504 (5ecf641, branch `phase-1/env-handling`, 2026-11-02)
-- [ ] 1.15 `[lead]` **Now:** Phase 1 README run guide + recorded demo
+- [ ] 1.15 `[lead]` **Now:** Phase 1 README run guide + recorded demo (README run guide done 2026-11-02; demo still to record)
 - [x] Commit + push the v2 learning block in `CLAUDE.md` (6354bad)
 - [x] Commit + push the 2026-10-31 docs sync: `docs/Roadmap.md`, `docs/Learning-Path.md`, `CLAUDE.md`, `docs/README.md` (dafafd6)
 - [x] Open the second PR from `phase-1/ai-service` into `main` (PR #2, merged 2026-10-31 as 46003c0)
 - [x] Commit + push the 2026-11-01 docs sync: `docs/Roadmap.md`, `docs/Learning-Path.md` (4bc5597)
 - [x] Merge PR #3 (`phase-1/model-per-task`, step 1.9) into `main` (9364be7, 2026-11-01)
 - [x] Commit + push the 2026-11-02 docs fixes, then open + merge the PR from `phase-1/retry-backoff` (step 1.10) into `main` (PR #5)
-- [ ] Merge the PR from `phase-1/env-handling` (steps 1.13 + 1.14) into `main`
+- [x] Merge the PR from `phase-1/env-handling` (steps 1.13 + 1.14) into `main` (PR #8)
 - [ ] Learning walkthrough of `services/ai` file by file (checklist in Learning-Path.md)
 
 ## Phase 2 — Conversations persist + dev workflow
