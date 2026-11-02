@@ -3,7 +3,7 @@
 **Goal (updated 2026-10-29):** move from web developer (3 yrs) to AI Engineer / FDE and be **industry ready** from this one project. I write the Gen AI code myself, not just read it. Taking longer is fine; learning comes before speed.
 **Learning mode v2 started:** Wednesday 2026-10-28.
 **Time budget:** about 8 hours a week.
-**Last updated:** 2026-11-02 (step 1.10 done; 20 open questions in the Review queue)
+**Last updated:** 2026-11-02 (steps 1.10–1.14 done; 20 open questions in the Review queue)
 **Where this file lives:** `docs/Learning-Path.md` in the repo (for Claude Code) and `claude/Learning-Path.md` in the Claude Project (for chats). Keep both copies the same (Decision #22). The build plan is copied the same way: `docs/Roadmap.md` in the repo and Roadmap.md in the Claude Project. Phase and step numbers in this file follow that Roadmap (phases 0–12, steps like 1.9).
 **Scope (Decision #16):** every industry topic is built inside AIWebLeadManager (Roadmap.md Phases 0–12). The RAG and agent side demos are now project modules (Phase 5 knowledge base, Phase 9 sales agent). No separate side-demo repos.
 **Check questions (Decision #21, from 2026-10-29):** asked once at the end of each `[me]` step, not after every reply. 3–5 questions depending on the topic; more are fine if a topic needs them. Misses go to the Review queue below and are asked in the next day's review instead of blocking the build.
@@ -23,7 +23,7 @@ Weekly split: review + drills ~1 h · weekly blank-file build ~1 h · project wo
 | Phases 3–5 + first deploy (step 4.15) = interview core: streaming/LLM theory, extraction + evals, RAG | To re-plan |
 | Phases 6–12: widget, tenancy, analytics, agents, cost lab, production, pilot | To re-plan |
 
-**Status 2026-11-02:** Phase 1 has 10 of 15 steps done (1.1–1.10), including its last `[me]` step. Left: four `[cc]` plumbing steps (1.11–1.14) and the README + demo (1.15). Early December still looks realistic, so no dates moved. (Monthly check on 2026-11-01: 9 of 15 done, no dates moved.)
+**Status 2026-11-02:** Phase 1 has 14 of 15 steps done (1.1–1.14); the full round trip web → api → ai → Claude works in the browser. Left: the README run guide + demo (1.15, `[lead]`). Early December still looks realistic, so no dates moved. (Monthly check on 2026-11-01: 9 of 15 done, no dates moved.)
 
 **Re-plan needed:** the old dates assumed extraction + evals as Phase 3 by March 2027, RAG and agent side demos by April, and the full project by June–July 2027. Since Decisions #16–17, Phase 3 is streaming/reliability/theory, extraction is Phase 4, RAG is Phase 5 and agents are Phase 9, all inside this project. Set new dates for Phases 3–12 before Phase 2 ends.
 
@@ -275,6 +275,7 @@ Current level: **L1** · Passes in a row: 0
   3. The SDK already retries (default 2) and waits up to 10 minutes; we set `max_retries=0` and `timeout=20` so our loop is the only one and it shows in the logs.
   4. Bare `raise` re-raises the original error so `generate` still maps it to 502/503; `await asyncio.sleep` pauses one request, `time.sleep` freezes the server.
   5. Worst case ≈ 61s per `/chat`; we ignore `retry-after`, and retries are only safe because chat has no side effects (idempotency).
+- **2026-11-02 · Phase 1, steps 1.11–1.14 done (`[cc]` plumbing, light routine)**: Express API proxy (PR #6), React chat page (PR #7), per-service `.env` files (1.13) and friendly errors (1.14) on branch `phase-1/env-handling`. Takeaways: timeouts get longer at each layer (AI ~61 s < API 65 s < browser 70 s); visitors see friendly text while the technical reason goes to logs; `except` order matters for child classes (`APITimeoutError` before `APIConnectionError`).
 - (add 5-point session summaries and demo links here)
 
 ## CLAUDE.md block (copy of what's at the top of the repo CLAUDE.md)
