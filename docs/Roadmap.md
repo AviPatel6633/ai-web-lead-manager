@@ -1,15 +1,17 @@
 # AIWebLeadManager — Roadmap
 
 **Current phase:** Phase 1 — Local prototype (in progress) · **Next step:** 1.15
-**Last updated:** 2026-11-02
-**Repo:** github.com/AviPatel6633/ai-web-lead-manager (private) · local: `D:\projects\ai-web-lead-manager`
+**Last updated:** 2026-11-12
+**Repo:** github.com/AviPatel6633/ai-web-lead-manager (private) · local: `E:\projects\ai-web-lead-manager`
 **Where this file lives:** `docs/Roadmap.md` in the repo (for Claude Code) and `claude/Roadmap.md` in the Claude Project (for chats). Keep both copies the same (Decision #22). Always say where we are with these step numbers (e.g. "Phase 1, step 1.9").
-**Working style:** Learning mode v2 (Decision #15): I write the Gen AI code, Claude Code writes plumbing; review + drill the day after each finished step, plus a weekly blank-file build
+**Working style:** Learning mode v3 (Decision #32, from 2026-11-12): three tiers. Tier 1: Claude writes most of the code, I write the core part from hints, deep explanation, 2–3 check questions. Tier 2: Claude writes it, explains the code and lists the files changed. Tier 3: Claude writes it and gives a short summary. One weekly review; per phase a blank-file rebuild, a bug hunt and a 5-minute explain-back. Details in Learning-Path.md
 **Scope (Decision #16):** every topic an AI Engineer / FDE needs is built inside this project. No separate side-demo repos. Each new technology arrives with a real feature that needs it.
 
 Each phase ends with something working and demo-able, plus a one-page design doc (written before) and a 3–5 minute recorded demo (after). Don't start a phase until the previous one runs end to end.
 
 **Step owner tags:** `[me]` I write it (Gen AI code) · `[cc]` Claude Code writes it (plumbing) · `[lead]` I lead it (design, docs, demos, customer work)
+
+**Tier labels (learning mode v3):** **T1** core Gen AI path · **T2** medium · **T3** plumbing. Under v3 the tags mean: `[me]` = Gen AI step (T1 or T2), `[cc]` = T3 unless labelled otherwise, `[lead]` = mine as before. Steps are labelled phase by phase; Phase 2 is labelled, later phases get labels when the phase before them ends. Claude confirms the tier at the start of each step and I can change it.
 
 **Milestones**
 - **Interview core** = Phases 1–5 + first deploy (step 4.15). Covers most AI Engineer interview topics with a live demo link.
@@ -19,7 +21,7 @@ Each phase ends with something working and demo-able, plus a one-page design doc
 ## Phase 0 — Setup ✅ done
 - [x] Claude desktop app + VS Code extension, mobile app, memory on
 - [x] Windows toolchain verified (Git 2.45, Node 24 LTS, Python 3.14, VS Code)
-- [x] Private GitHub repo, local folder on D:, repo skeleton (d802eae)
+- [x] Private GitHub repo, local folder (on E: since 2026-11-12, first on D:), repo skeleton (d802eae)
 - [x] Phase 1 LLM: Claude Haiku 5.5 (Decision #10)
 - [x] API key only in `services/ai/.env` (git-ignored, verified)
 - [ ] Confirm the monthly spend limit is set in the Claude Console
@@ -50,23 +52,23 @@ Learn first: how LLM APIs work · tokens and pricing · prompt basics · keys se
 - [x] Merge PR #3 (`phase-1/model-per-task`, step 1.9) into `main` (9364be7, 2026-11-01)
 - [x] Commit + push the 2026-11-02 docs fixes, then open + merge the PR from `phase-1/retry-backoff` (step 1.10) into `main` (PR #5)
 - [x] Merge the PR from `phase-1/env-handling` (steps 1.13 + 1.14) into `main` (PR #8, 48e5c7f)
-- [ ] `[me]` Small fix from the 1.10 review: add the `task` name to the retry WARNING in `_create_with_retries`, so Phase 4 can tell which task is retrying
-- [ ] Learning walkthrough of `services/ai` file by file (checklist in Learning-Path.md)
+- [x] `[me]` **T2** Small fix from the 1.10 review: add the `task` name to the retry WARNING in `_create_with_retries`, so Phase 4 can tell which task is retrying (keyword-only `task` param, not sent to Claude; test `test_retry_warning_names_the_task`; 2026-11-23, not yet committed)
+- [ ] **T2** Learning walkthrough of `services/ai` file by file, with `prompts.py` and `llm.py` explained deeply (checklist in Learning-Path.md)
 
 ## Phase 2 — Conversations persist + dev workflow
 Goal: chats are saved, the model remembers earlier messages, tests run on every push.
 Learn first: context windows and memory · relational modeling + SQL · Docker basics · CI basics
 
 - [ ] 2.0 `[lead]` Design doc: schema, history strategy, Docker setup
-- [ ] 2.1 `[cc]` Docker Desktop + `docker-compose` running PostgreSQL locally
+- [ ] 2.1 `[cc]` **T3** Docker Desktop + `docker-compose` running PostgreSQL locally
 - [ ] 2.2 `[lead]` Schema for conversations + messages (role, content, tokens, cost, timestamps), room for tenant ids; migrations
-- [ ] 2.3 `[cc]` Database access layer in Node (decision recorded)
-- [ ] 2.4 `[cc]` Save every message with token counts
-- [ ] 2.5 `[me]` Token-based history truncation (keep the newest turns that fit a budget)
-- [ ] 2.6 `[me]` Rolling summarization of long chats (summary + recent turns)
-- [ ] 2.7 `[cc]` Conversation list and resume in the page
-- [ ] 2.8 `[cc]` GitHub Actions CI: pytest + lint on every push
-- [ ] 2.9 `[me]` SQL practice: cost per conversation, average turns, longest chats
+- [ ] 2.3 `[cc]` **T2** Database access layer in Node (decision recorded)
+- [ ] 2.4 `[cc]` **T3** Save every message with token counts
+- [ ] 2.5 `[me]` **T1** Token-based history truncation (keep the newest turns that fit a budget)
+- [ ] 2.6 `[me]` **T1** Rolling summarization of long chats (summary + recent turns)
+- [ ] 2.7 `[cc]` **T3** Conversation list and resume in the page
+- [ ] 2.8 `[cc]` **T3** GitHub Actions CI: pytest + lint on every push
+- [ ] 2.9 `[me]` **T2** SQL practice: cost per conversation, average turns, longest chats
 - [ ] 2.10 `[lead]` Phase 2 demo recording
 
 ## Phase 3 — Streaming, reliability & LLM theory
@@ -104,7 +106,7 @@ Learn first: structured output, JSON schemas, tool calling · extraction vs clas
 - [ ] 4.12 `[me]` Model routing by task, decided by eval numbers (Decision #7)
 - [ ] 4.13 `[me]` Compare 2–3 providers on the eval set (quality + cost); re-check Decision #10
 - [ ] 4.14 `[me]` Batch API for nightly re-scoring at lower cost
-- [ ] 4.15 `[cc]` **First deploy** (Docker images on a simple cloud host) → live demo link for the CV
+- [ ] 4.15 `[cc]` **First deploy** (Docker images on a simple cloud host) → live demo link for the CV (proposed as T3 with no deployment learning yet; to confirm. Deployment is learned in Phase 11, Decision #33)
 - [ ] 4.16 `[lead]` Phase 4 demo
 
 ## Phase 5 — Knowledge base (RAG)
@@ -204,7 +206,7 @@ Learn first: prompt and semantic caching · latency (time to first token, p95) �
 - [ ] 10.8 `[lead]` Write-up: when to prompt, RAG or fine-tune
 
 ## Phase 11 — Hardening & production deployment
-Goal: safe and reliable enough for a paying business.
+Goal: safe and reliable enough for a paying business. This is where I learn deployment, after the build (Decision #33), so the deploy steps here get explanations (T2), not just a summary.
 Learn first: containers and cloud · CI/CD · infrastructure as code · security review · data privacy law basics (India DPDP Act, GDPR)
 
 - [ ] 11.0 `[lead]` Design doc: architecture in production
