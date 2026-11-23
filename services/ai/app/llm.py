@@ -90,8 +90,12 @@ class ClaudeClient:
         self._max_tokens = max_tokens
         self._max_attempts = max_attempts
 
-    async def _create_with_retries(self, **request) -> BetaMessage:
-        """Call Claude, retrying temporary errors with exponential backoff."""
+    async def _create_with_retries(self, *, task: str = "unknown", **request) -> BetaMessage:
+        """Call Claude, retrying temporary errors with exponential backoff.
+
+        `task` is only used in the log, so retries can be traced to the feature
+        that caused them; it is not sent to Claude.
+        """
         for attempt in range(1, self._max_attempts + 1):
             try:
                 return await self._client.beta.messages.create(**request)
@@ -100,7 +104,9 @@ class ClaudeClient:
                     raise
                 delay = backoff_delay(attempt)
                 logger.warning(
-                    "Claude API call failed (attempt %d/%d): %s. Retrying in %.1f seconds...",
+                    "task: %s | Claude API call failed (attempt %d/%d): %s. "
+                    "Retrying in %.1f seconds...",
+                    task,
                     attempt,
                     self._max_attempts,
                     exc,
@@ -121,6 +127,7 @@ class ClaudeClient:
 
         try:
             response = await self._create_with_retries(
+                task=task,
                 model=model,
                 max_tokens=self._max_tokens,
                 system=system,

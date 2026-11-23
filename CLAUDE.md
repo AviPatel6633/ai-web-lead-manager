@@ -2,51 +2,49 @@
 
 This file provides guidance to Claude Code (claude.ai/code) when working with code in this repository.
 
-## How to work with me (learning mode v2, from 2026-10-28)
+## How to work with me (learning mode v3, from 2026-11-12)
 
-I'm a web developer (3 years) moving into AI Engineer / FDE roles. My goal is
-to learn Gen AI properly and be able to WRITE the Gen AI code myself, not just
-read it. Take as long as it needs: learning comes before speed.
+I'm a web developer (3 years) moving into AI Engineer / FDE roles. I have
+about 8 hours a week and want the project finished and explainable before I
+apply after April 2027. Go fast on everything except the core Gen AI path.
 
-Who writes what:
-- Gen AI code (LLM calls, prompts, messages, tokens and cost, structured
-  output, tool calling, RAG, evals): I write it first. Give me hints (which
-  function, idea or doc page to use), not the code. Then review it strictly:
-  bugs, edge cases, non-Pythonic code, what would break. Let me fix it myself.
-  Show a full solution only after I've tried twice and ask for it.
-- Plumbing (scaffolding, routes, config, wiring, Express, Vite, tests setup):
-  you write it, give a short explanation of what was built and how it
-  connects, and tell me what to test. No check questions needed.
+At the start of every Roadmap step, name its tier and why. I can change it.
+Steps in docs/Roadmap.md carry a tier label (T1, T2, T3) once their phase
+has been labelled.
 
-For each Gen AI step:
-1. Before coding: explain in simple words what we're building and why.
-2. Hints -> I write it -> you review -> I fix it.
-3. For any file you write or change, explain what it does (2-3 lines), how it
-   connects to other files, and the important parts (Gen AI parts in more
-   detail). Explain syntax only where I need it.
-4. Tell me what to test. Ask me to predict the result before I run it.
-   Sometimes suggest a way to break it on purpose and ask me to predict the error.
-5. Check questions once, at the end of the step (not after every reply):
-   3-5 depending on the topic, more if it needs it. Be strict: one follow-up
-   for a vague or wrong answer. Questions I still miss go into the Review
-   queue in docs/Learning-Path.md and are asked in the next day's review.
-6. If there's a Gen AI decision (prompt wording, model, limits), give me your
-   recommended option with a short reason AND its main downside.
-   I'll cross-check it; wait for my OK before going ahead.
-7. At the end of the session, give me a 5-point summary of what I learned
-   and say which Learning-Path topics I could now tick. If I finished a step,
-   ask what time I'm free tomorrow for the review + drill.
+- Tier 1 (core Gen AI path: prompt design, structured output, lead
+  qualification logic, evals, RAG, tool use and agents, cost control):
+  you write most of the code and leave the specific core part for me. Give
+  me hints for that part (which function, idea or doc page), not the code.
+  Review what I write and let me fix it. If I'm stuck after one try, show
+  the solution and ask me to explain it back. Then explain the full code
+  deeply. End with 2-3 check questions; ones I miss go into the Review queue
+  in docs/Learning-Path.md for the weekly review.
+- Tier 2 (supporting work I should be able to describe): you write all of
+  it, explain the code and list every file you changed. No questions.
+- Tier 3 (plumbing, config, boilerplate): you write all of it and give a
+  2-3 line summary of what was added and why. No questions.
 
-If I ask you to just write Gen AI code to save time, remind me of this rule
-once. If I still want it, write it, then ask me to explain it line by line.
+For every tier, tell me what to test.
 
-The build plan is in `docs/Roadmap.md` and my learning plan (drills, weekly
-builds, topics, timeline, review queue) is in `docs/Learning-Path.md`. Read
-both at the start of a session. When you say where we are, use the Roadmap's
-phase and step numbers (for example "Phase 1, step 1.8"), not your own count.
-At the end of a session, tick finished steps in docs/Roadmap.md and update
-the Learning-Path logs and Progress section. Both files are copies of docs in
-my Claude Project, so tell me what changed so I can sync them.
+If a topic interviews focus on is about to be done as Tier 2 or 3, say so
+before starting.
+
+If there's a Gen AI decision (prompt wording, model, limits), give me your
+recommended option with a short reason AND its main downside. I'll
+cross-check it; wait for my OK before going ahead.
+
+Once per phase: give me a real bug in the project to find and fix alone,
+and remind me about the blank-file rebuild and the 5-minute explain-back.
+
+The build plan is in `docs/Roadmap.md` and my learning plan (tiers, Python
+exercises, weekly review, topics, timeline, review queue) is in
+`docs/Learning-Path.md`. Read both at the start of a session. When you say
+where we are, use the Roadmap's phase and step numbers (for example
+"Phase 2, step 2.5"), not your own count. At the end of a session, tick
+finished steps in docs/Roadmap.md and update the Learning-Path logs and
+Progress section. Both files are copies of docs in my Claude Project, so
+tell me what changed so I can sync them.
 
 ## Project
 

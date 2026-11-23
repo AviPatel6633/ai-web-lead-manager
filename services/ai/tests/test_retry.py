@@ -25,9 +25,11 @@ class FakeMessages:
         self.errors = list(errors)
         self.reply = reply
         self.calls = 0
+        self.last_request: dict = {}
 
     async def create(self, **request):
         self.calls += 1
+        self.last_request = request
         if self.errors:
             raise self.errors.pop(0)
         return self.reply
@@ -89,6 +91,16 @@ def test_retries_temporary_errors_then_succeeds(sleeps):
     assert result == "reply"
     assert fake.calls == 3
     assert len(sleeps) == 2
+
+
+def test_retry_warning_names_the_task(sleeps, caplog):
+    fake = FakeMessages([status_error(529)])
+
+    with caplog.at_level("WARNING", logger=llm.logger.name):
+        asyncio.run(make_client(fake)._create_with_retries(task="extract", model="m"))
+
+    assert "task: extract" in caplog.text
+    assert "task" not in fake.last_request
 
 
 def test_gives_up_after_max_attempts(sleeps):
