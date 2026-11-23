@@ -1,16 +1,40 @@
 # GenAI Learning Path (tied to the build)
 
-**Goal (updated 2026-10-29):** move from web developer (3 yrs) to AI Engineer / FDE and be **industry ready** from this one project. I write the Gen AI code myself, not just read it. Taking longer is fine; learning comes before speed.
-**Learning mode v2 started:** Wednesday 2026-10-28.
+**Goal (updated 2026-11-12):** move from web developer (3 yrs) to AI Engineer / FDE and be **industry ready** from this one project. The project must be finished and explainable before I start applying after April 2027, so speed now matters as much as depth. Depth goes where interviews look: the core Gen AI path.
+**Learning mode v3 started:** Thursday 2026-11-12 (Decision #32; replaces v2 from 2026-10-28, which was too slow for 8 hours a week).
 **Time budget:** about 8 hours a week.
-**Last updated:** 2026-11-02 (steps 1.10–1.14 done; 20 open questions in the Review queue)
+**Last updated:** 2026-11-12 (switched to learning mode v3: three tiers; 20 open questions in the Review queue move to the weekly review)
 **Where this file lives:** `docs/Learning-Path.md` in the repo (for Claude Code) and `claude/Learning-Path.md` in the Claude Project (for chats). Keep both copies the same (Decision #22). The build plan is copied the same way: `docs/Roadmap.md` in the repo and Roadmap.md in the Claude Project. Phase and step numbers in this file follow that Roadmap (phases 0–12, steps like 1.9).
 **Scope (Decision #16):** every industry topic is built inside AIWebLeadManager (Roadmap.md Phases 0–12). The RAG and agent side demos are now project modules (Phase 5 knowledge base, Phase 9 sales agent). No separate side-demo repos.
-**Check questions (Decision #21, from 2026-10-29):** asked once at the end of each `[me]` step, not after every reply. 3–5 questions depending on the topic; more are fine if a topic needs them. Misses go to the Review queue below and are asked in the next day's review instead of blocking the build.
-**Review scheduling:** at the end of every session where I completed a task, Claude asks what time I'm free the next day and schedules the review + drill for that time. No fixed daily slot.
+**Check questions (v3):** only for Tier 1 steps, 2–3 at the end of the step. None for Tier 2 or Tier 3. Misses go to the Review queue below and are asked in the weekly review.
+**Review scheduling (v3):** one weekly review of about 20 minutes. No next-day review + drill.
+
+## Learning mode v3: the three tiers (Decision #32, 2026-11-12)
+Claude names the tier and the reason at the start of every Roadmap step. I can move a step up or down. Roadmap steps carry a tier label (T1, T2, T3) once their phase has been labelled.
+
+| Tier | Which steps | Who writes the code | What Claude gives me | Check questions |
+|---|---|---|---|---|
+| **1. Most important** | Core Gen AI path: prompt design, structured output, lead qualification logic, evals, RAG, tool use and agents, cost control | Claude writes most of it; I write the specific core part from hints | Deep explanation of the code | 2–3 at the end of the step |
+| **2. Medium** | Supporting Gen AI and backend work I should be able to describe | Claude writes all of it | Explanation of the code and the list of files changed | None |
+| **3. Low** | Plumbing, config, boilerplate, scaffolding | Claude writes all of it | 2–3 lines: what was added and why | None |
+
+**Default mapping from the Roadmap tags:** `[me]` steps are Tier 1 or Tier 2 (Claude decides per step and says why), `[cc]` steps are Tier 3 unless labelled otherwise, `[lead]` steps stay mine (design docs, demos, customer work).
+
+**Rule that makes this work:** the topics interviews focus on must stay in Tier 1. If one of them is about to be done as Tier 2, Claude says so before starting.
+
+### What v3 costs me and how each gap is covered
+| Gap | Cover | How often | Time |
+|---|---|---|---|
+| Writing code from a blank file | Rebuild the most important Tier 1 piece of the phase from scratch, no hints, then strict review | Once per phase | ~1 h |
+| Python fluency | Short Python exercise using code from the project (Drill track below) | Twice a week | 15–20 min each |
+| Debugging | Claude gives me a real bug in the project to find and fix alone | Once per phase | 30–45 min |
+| Shallow Tier 2 and 3 knowledge | I explain the whole phase design back in 5 minutes; Claude corrects the gaps | End of each phase | 15 min |
+| Feeling I understand when I don't | The weekly review is me explaining and answering, not Claude re-explaining | Weekly | 20 min |
+
+**Deployment (Decision #33, 2026-11-12):** I want to learn deployment, but after the project build is complete, not during it. Phase 11 (production deployment) is where it is learned. Open point to confirm: keep the first deploy (step 4.15) as a Tier 3 step so there is a live demo link before I apply, with the learning left for later.
 
 ## Timeline and job switch (decided 2026-10-27; phases renumbered 2026-10-29)
-Weekly split: review + drills ~1 h · weekly blank-file build ~1 h · project work ~6 h.
+Weekly split (v3): project work ~6.5 h · Python exercises ~40 min · weekly review ~20 min · per-phase extras (rebuild, bug hunt, explain-back) ~30 min averaged.
 
 | Milestone | Target |
 |---|---|
@@ -25,34 +49,34 @@ Weekly split: review + drills ~1 h · weekly blank-file build ~1 h · project wo
 
 **Status 2026-11-02:** Phase 1 has 14 of 15 steps done (1.1–1.14); the full round trip web → api → ai → Claude works in the browser. Left: only the recorded demo (1.15, `[lead]`); the README run guide is on `main`. That's about a month ahead of the early-December target. Later dates haven't been moved yet (see the re-plan note below). (Monthly check on 2026-11-01: 9 of 15 done, no dates moved.)
 
-**Re-plan needed:** the old dates assumed extraction + evals as Phase 3 by March 2027, RAG and agent side demos by April, and the full project by June–July 2027. Since Decisions #16–17, Phase 3 is streaming/reliability/theory, extraction is Phase 4, RAG is Phase 5 and agents are Phase 9, all inside this project. Set new dates for Phases 3–12 before Phase 2 ends.
+**Re-plan needed:** the old dates assumed extraction + evals as Phase 3 by March 2027, RAG and agent side demos by April, and the full project by June–July 2027. Since Decisions #16–17, Phase 3 is streaming/reliability/theory, extraction is Phase 4, RAG is Phase 5 and agents are Phase 9, all inside this project. Set new dates for Phases 3–12 before Phase 2 ends, now using the faster v3 pace. Keep the last 4–6 weeks before April for interview preparation (mock interviews on my own project, system design practice, recorded demo).
 
-Rules: consistency over long sessions. If a week slips, keep the drills going. Don't wait for the project to be "finished" before applying.
+Rules: consistency over long sessions. If a week slips, keep the Python exercises and the weekly review going. Don't wait for the project to be "finished" before applying.
 
-## The five habits
+## The habits (v3)
 | Habit | How often | Time | Where |
 |---|---|---|---|
-| Review + drill | Day after each completed task, at the time I give at session end | 5–10 min | Claude chat (phone or PC) |
-| Weekly blank-file build | Once a week | 30–60 min | PC, new file, no AI |
-| Project work (learning mode) | Build sessions, ~45 min per step | as needed | Claude Code, this repo |
+| Project work (three tiers) | Build sessions | ~6.5 h a week | Claude Code, this repo |
+| Python exercise | Twice a week | 15–20 min | Claude chat (phone or PC) |
+| Weekly review | Once a week | ~20 min | Claude chat |
+| Blank-file rebuild + bug hunt + explain-back | Once per phase | ~2 h total | PC |
 | Design doc + demo | Every phase | 1 hr each | Before the phase / after it |
 | Interview practice | Once a week from Phase 3 | 30 min | Phone or PC |
 
 ## Who writes what (project)
-- **Gen AI code** `[me]` (LLM calls, prompts, messages, tokens/cost, streaming, structured output, tool calling, RAG, evals, guardrails, agents, fine-tuning): **I write it first.** Claude gives hints (which function, idea or doc page), not code, then reviews strictly and I fix it. Full solution only after two tries and only if I ask.
-- **Plumbing** `[cc]` (routes, config, scaffolding, Express, Vite, Docker, CI, cloud setup, test setup): Claude Code writes it, explains briefly, tells me what to test.
+- **Tier 1** (core Gen AI path): Claude writes most of the code and leaves the specific core part for me. I write that part from hints (which function, idea or doc page), Claude reviews it and I fix it. If I'm stuck after one try, Claude shows the solution and I explain it back. Then Claude explains the full code deeply.
+- **Tier 2**: Claude writes all of it, explains the code and lists every file it changed.
+- **Tier 3**: Claude writes all of it and gives a 2–3 line summary. It tells me what to test.
 - **Lead work** `[lead]` (design docs, schemas, eval sets, demos, customer work): I do it; Claude reviews like a senior engineer or a customer would.
-- If I ask Claude to just write Gen AI code to save time: it reminds me once; if I insist, it writes it and I explain it line by line.
 
-## 1. Review + drill (5–10 min, the day after a completed task)
-1. The scheduled reminder arrives at the time I chose, or I say **"give me today's drill"** (Claude checks the Drill log and the Review queue below).
-2. **Review first:** every check question I missed in the previous build step, asked again (one-line answers).
-3. Claude gives one small task + a short hint (function or idea, never code).
-4. I write it **without AI** (official docs are allowed) and paste it back.
-5. Claude reviews strictly: bugs, edge cases, non-Pythonic code, what would break.
-6. I fix it myself. Claude logs the result in the Drill log and clears answered items from the Review queue.
+## 1. Python exercises (15–20 min, twice a week)
+1. I say **"give me a Python exercise"** (Claude checks the Drill log below).
+2. Claude gives one small task based on code from the project + a short hint (function or idea, never code).
+3. I write it **without AI** (official docs are allowed) and paste it back.
+4. Claude reviews strictly: bugs, edge cases, non-Pythonic code, what would break.
+5. I fix it myself. Claude logs the result in the Drill log.
 
-**Level up** after 3 drills in a row pass with only small fixes. A drill that needed a big fix gets a similar drill next time. Drill level should stay at or ahead of the current project phase.
+**Level up** after 3 exercises in a row pass with only small fixes. One that needed a big fix gets a similar exercise next time.
 
 ### Drill track
 - **L1 Python for Gen AI:** functions, lists/dicts of messages, copying vs mutating, validation + `ValueError`, `json.loads/dumps`, `try/except`, f-strings, classes, `dataclass`/pydantic, type hints, `async`/`await`, generators (`yield`)
@@ -65,8 +89,14 @@ Rules: consistency over long sessions. If a week slips, keep the drills going. D
 - **L8 Production & cost:** prompt caching, semantic cache lookup, latency + cost logging, percentiles, batch requests
 - **L9 Model lab:** Hugging Face `transformers` pipeline, tokenizer use, dataset prep for fine-tuning, accuracy/precision/recall on a classifier
 
-## 2. Weekly blank-file build (30–60 min)
-New file, no AI, docs allowed. Then paste to Claude for a strict review. Repeat a build until it passes cleanly, then move on.
+## 2. Weekly review (~20 min)
+I do the explaining. Claude asks, listens and corrects.
+1. Open questions from the Review queue below (one-line answers), oldest first, as many as fit.
+2. I explain this week's Tier 1 steps in my own words (2 minutes each).
+3. Claude corrects gaps, clears answered questions and notes what to repeat next week.
+
+## 3. Per-phase blank-file rebuild (~1 h, once per phase)
+New file, no AI, docs allowed. I rebuild the most important Tier 1 piece of the phase, then paste it to Claude for a strict review. Candidates, picked to match the phase:
 - [ ] Call an LLM: system prompt, messages, max tokens, error handling, print tokens + cost
 - [ ] Retry with backoff + timeout around an LLM call
 - [ ] Streaming: print tokens as they arrive; FastAPI SSE endpoint
@@ -80,28 +110,27 @@ New file, no AI, docs allowed. Then paste to Claude for a strict review. Repeat 
 - [ ] Fine-tune a small text classifier on Colab and report accuracy
 - [ ] FastAPI endpoint wrapping one of the above, with validation, in a Dockerfile
 
-## 3. Design doc + demo habit (every phase, from Phase 2)
+## 4. Per-phase bug hunt and explain-back
+- **Bug hunt:** Claude puts one realistic bug into a branch of the project (or picks a real one). I find and fix it alone, then explain how I found it.
+- **Explain-back:** at the end of the phase I explain the whole phase design in 5 minutes, including the Tier 2 and Tier 3 parts. Claude corrects the gaps.
+
+## 5. Design doc + demo habit (every phase, from Phase 2)
 - **Before the phase:** one page: goal, how it works (diagram), main decisions + alternatives, risks, how I'll test it. Claude reviews it like a senior engineer.
 - **After the phase:** 3–5 min screen recording: what it does, one hard problem I solved. Save the link in Progress below.
 
-## 4. Interview practice (weekly from Phase 3)
+## 6. Interview practice (weekly from Phase 3)
 - LLM system design: one question per week (e.g. "design a support bot for 10k companies"), answered using my project's real decisions.
 - Theory questions: "teach me topic X with a quiz" on LLM theory topics.
 - Coding: one easy/medium Python problem per week (lists, dicts, strings, sorting).
 - Behavioural / FDE: tell the story of one decision or one bug from the project in 2 minutes.
 
-## Project per-step routine
-Full routine for `[me]` steps; light routine for `[cc]`. Target ~45 minutes per step; past that, wrap up and move the rest to the next drill.
-1. Pick the step from `docs/Roadmap.md` (same as Roadmap.md in the Claude Project) and give Claude Code its step number, e.g. "step 1.9".
-2. Claude explains what we're building and why, before coding.
-3. Hints → **I write it** → Claude reviews → I fix it.
-4. Claude explains any file it wrote/changed: what it does, how it connects, important parts.
-5. Claude tells me what to test. I write my predicted result first, then run it. Sometimes break it on purpose and predict the error.
-6. **At the end of the step only:** 3–5 check questions depending on the topic (more are fine if the topic needs them), mostly "predict the output" or short answers. One follow-up per question. Still wrong → Claude gives the answer and adds the question to the Review queue for the next drill. The build is not blocked. No questions for plumbing, small fixes or repeats.
-7. End of session: 5-point summary → Progress below; tick the step in both Roadmap copies; update the Review queue, Decisions.md and the Build Map page.
-8. **If I completed a task:** Claude asks what time I'm free the next day and schedules the review + drill for then. If the session has no scheduling tool (e.g. Claude Code in VS Code), I send the time in the project chat and it's scheduled there.
-
-**Light routine (plumbing):** short explanation → what to test → done.
+## Project per-step routine (v3)
+1. Pick the step from `docs/Roadmap.md` (same as Roadmap.md in the Claude Project) and give Claude its step number, e.g. "step 2.5".
+2. Claude names the tier and why. I can change it.
+3. **Tier 1:** short explanation of what we're building and why → Claude writes the code around the core part → hints → I write the core part → review → I fix it → deep explanation of the full code → what to test → 2–3 check questions. Misses go to the Review queue.
+4. **Tier 2:** Claude writes it → explains the code and lists the files changed → what to test.
+5. **Tier 3:** Claude writes it → 2–3 line summary → what to test.
+6. End of session: short summary → Progress below; tick the step in both Roadmap copies; update the Review queue, Decisions.md and the Build Map page.
 
 ### How I cross-check a recommendation
 Use at least one:
@@ -109,9 +138,9 @@ Use at least one:
 - Official docs (pricing, model behaviour, API reference).
 - Ask: "What's the downside of this option, and what's the alternative?"
 
-### "I write it" tasks in the project (Phase 1)
-Every `[me]` step in Roadmap.md is an "I write it" task; this list tracks Phase 1. Step numbers are the Roadmap's.
-- [ ] 1.6 `llm.py`: read `settings.llm_max_tokens` instead of the hard-coded 1024 — committed in b2c67b1; if Claude Code wrote it, redo it as a drill
+### "I write it" tasks in the project (Phase 1, done under v2)
+Step numbers are the Roadmap's. From Phase 2 on, the core parts I write are named per Tier 1 step.
+- [ ] 1.6 `llm.py`: read `settings.llm_max_tokens` instead of the hard-coded 1024 — committed in b2c67b1; if Claude Code wrote it, redo it as a Python exercise
 - [x] 1.7 `reply_text`: log a warning when `stop_reason == "max_tokens"` (0ede8c6)
 - [x] 1.8 Log input/output tokens + cost + latency per call, tagged by task (Decision #9): I wrote it with hints in 4 small tasks; Claude Code did the final style cleanup and the test fake (bea142a, merged in PR #2)
 - [x] 1.9 Request model by task name from a config map (Decision #8), 2026-11-01
@@ -119,7 +148,7 @@ Every `[me]` step in Roadmap.md is an "I write it" task; this list tracks Phase 
 - [ ] (no step number) Tweak the system prompt in `prompts.py` and compare 3 test conversations
 
 ### Catch-up: understand what's already built (services/ai)
-Ask Claude Code: "Explain services/ai file by file in learning mode, starting with how one /chat request flows through the code." The AI Service Code Guide doc (updated 2026-11-01 for step 1.8) covers the same files.
+Under v3 this is a Tier 2 walkthrough: Claude explains `services/ai` file by file, starting with how one /chat request flows through the code; `prompts.py` and `llm.py` get the deep explanation. The AI Service Code Guide doc (updated 2026-11-01 for step 1.8) covers the same files.
 - [ ] config / settings (.env loading)
 - [ ] prompts.py (system prompt — most important Gen AI file)
 - [ ] llm.py (LLMClient, request to Claude, usage + cost log, reply back)
@@ -127,11 +156,11 @@ Ask Claude Code: "Explain services/ai file by file in learning mode, starting wi
 - [ ] tests (fake LLM)
 
 ## Topics — learn each right before the phase that needs it
-**Tick a topic only when all three are true:** (1) I can explain it in my own words, (2) I've written code for it without AI (drill, weekly build or project), (3) I passed Claude's check questions on it (at the end of the step or in the next review). Phone sessions: "teach me topic X with a quiz".
+**Tick a topic only when:** (1) I can explain it in my own words, and (2) for Tier 1 topics, I wrote the core part or the per-phase rebuild for it and passed Claude's check questions (at the end of the step or in the weekly review). Phone sessions: "teach me topic X with a quiz".
 
 ### Phase 1 — Local prototype
 - [ ] How LLM APIs work: messages, roles, temperature, max tokens, stop_reason
-- [ ] Tokens and pricing: input vs output tokens, cost per conversation (built in step 1.8; two 1.8 questions still open, and the first weekly build covers writing it without AI)
+- [ ] Tokens and pricing: input vs output tokens, cost per conversation (built in step 1.8; two 1.8 questions still open)
 - [ ] Prompt basics: clear instructions, examples, output format
 - [ ] Keeping API keys server-side; why the browser never calls the LLM (built in 1.11–1.13: only `services/ai/.env` holds the key; `VITE_*` values end up in the browser bundle)
 - [ ] Python for AI: type hints, pydantic, async/await
@@ -203,7 +232,7 @@ Ask Claude Code: "Explain services/ai file by file in learning mode, starting wi
 - [ ] Distillation
 - [ ] Serving open models (vLLM, quantization at concept level)
 
-### Phase 11 — Production
+### Phase 11 — Production (deployment is learned here, after the build)
 - [ ] Containers in the cloud (AWS or GCP), managed DB, secrets
 - [ ] CI/CD pipelines
 - [ ] Infrastructure as code (Terraform basics)
@@ -218,8 +247,8 @@ Ask Claude Code: "Explain services/ai file by file in learning mode, starting wi
 - [ ] Debugging unfamiliar codebases
 - [ ] Demos and technical writing
 
-## Review queue (missed check questions → next review)
-Claude asks these in the next review; mark them done when answered correctly. Answers in brackets are for Claude, so cover them when you review yourself.
+## Review queue (missed check questions → weekly review)
+Claude asks these in the weekly review; mark them done when answered correctly. Answers in brackets are for Claude, so cover them when you review yourself.
 
 | Added | From step | Question | Status |
 |---|---|---|---|
@@ -244,17 +273,17 @@ Claude asks these in the next review; mark them done when answered correctly. An
 | 2026-11-02 | 1.10 | Explain `_create_with_retries` line by line: why `return` inside `try`, why a bare `raise`, why catch `anthropic.APIError` not `Exception`? (first success leaves; bare `raise` keeps the original error so `generate` maps it to 502/503; narrow except lets our own bugs surface) | open |
 | 2026-11-02 | 1.10 | Worst-case wait for one `/chat` with 20s timeout and 3 attempts, and why it matters for step 1.14? (~3×20 + ~1.5s ≈ 61s; the Node API timeout must be longer) | open |
 
-## Drill log
+## Drill log (Python exercises)
 Current level: **L1** · Passes in a row: 0
 
 | Date | Level | Drill | Result | What to fix / repeat |
 |---|---|---|---|---|
 | 2026-10-27 | L1 | `build_messages(history, new_text)` — return new list, ValueError on blank | given, not done yet | — |
-| 2026-10-31 | L1 | `build_messages(history, new_text)` (re-offered) | **Big fix — solution given.** Try 1: mutated `history` with `append`, no blank check, nested list via `to_claude_messages`, mixed types, docstring claimed system prompt. Try 2 (after seeing the solution): copy fixed with `+`, still no blank check, `chatMessage` lowercase. Final solution given on request; not explained back. | Similar drill next time, written without help: copying vs mutating + validation first (e.g. `add_assistant_reply(history, text)` or `trim_history(history, max_messages)`). Always add the `ValueError` check first. |
+| 2026-10-31 | L1 | `build_messages(history, new_text)` (re-offered) | **Big fix — solution given.** Try 1: mutated `history` with `append`, no blank check, nested list via `to_claude_messages`, mixed types, docstring claimed system prompt. Try 2 (after seeing the solution): copy fixed with `+`, still no blank check, `chatMessage` lowercase. Final solution given on request; not explained back. | Similar exercise next time, written without help: copying vs mutating + validation first (e.g. `add_assistant_reply(history, text)` or `trim_history(history, max_messages)`). Always add the `ValueError` check first. |
 
-## Weekly build log
-| Week of | Build | Result | Notes |
-|---|---|---|---|
+## Per-phase log (rebuild, bug hunt, explain-back)
+| Phase | Rebuild | Bug hunt | Explain-back | Notes |
+|---|---|---|---|---|
 
 ## Progress (session summaries, demo links)
 - **2026-10-31 · Phase 1, step 1.8 done** (token/cost/latency logging; bea142a, merged into `main` with PR #2 as 46003c0)
@@ -276,53 +305,8 @@ Current level: **L1** · Passes in a row: 0
   4. Bare `raise` re-raises the original error so `generate` still maps it to 502/503; `await asyncio.sleep` pauses one request, `time.sleep` freezes the server.
   5. Worst case ≈ 61s per `/chat`; we ignore `retry-after`, and retries are only safe because chat has no side effects (idempotency).
 - **2026-11-02 · Phase 1, steps 1.11–1.14 done (`[cc]` plumbing, light routine)**: Express API proxy (PR #6), React chat page (PR #7), per-service `.env` files (1.13) and friendly errors (1.14), merged in PR #8; README run guide on `main` (8ed38b9). Takeaways: timeouts get longer at each layer (AI ~61 s < API 65 s < browser 70 s); visitors see friendly text while the technical reason goes to logs; `except` order matters for child classes (`APITimeoutError` before `APIConnectionError`).
-- (add 5-point session summaries and demo links here)
+- **2026-11-12 · Switched to learning mode v3** (three tiers, Decision #32). v2 was too slow for 8 hours a week. Deployment learning moved to after the build (Decision #33). Phase 2 steps labelled with tiers in the Roadmap.
+- (add session summaries and demo links here)
 
-## CLAUDE.md block (copy of what's at the top of the repo CLAUDE.md)
-```markdown
-## How to work with me (learning mode v2, from 2026-10-28)
-
-I'm a web developer (3 years) moving into AI Engineer / FDE roles. My goal is
-to learn Gen AI properly and be able to WRITE the Gen AI code myself, not just
-read it. Take as long as it needs: learning comes before speed.
-
-Who writes what:
-- Gen AI code (LLM calls, prompts, messages, tokens and cost, structured
-  output, tool calling, RAG, evals): I write it first. Give me hints (which
-  function, idea or doc page to use), not the code. Then review it strictly:
-  bugs, edge cases, non-Pythonic code, what would break. Let me fix it myself.
-  Show a full solution only after I've tried twice and ask for it.
-- Plumbing (scaffolding, routes, config, wiring, Express, Vite, tests setup):
-  you write it, give a short explanation of what was built and how it
-  connects, and tell me what to test. No check questions needed.
-
-For each Gen AI step:
-1. Before coding: explain in simple words what we're building and why.
-2. Hints -> I write it -> you review -> I fix it.
-3. For any file you write or change, explain what it does (2-3 lines), how it
-   connects to other files, and the important parts (Gen AI parts in more
-   detail). Explain syntax only where I need it.
-4. Tell me what to test. Ask me to predict the result before I run it.
-   Sometimes suggest a way to break it on purpose and ask me to predict the error.
-5. Check questions once, at the end of the step (not after every reply):
-   3-5 depending on the topic, more if it needs it. Be strict: one follow-up
-   for a vague or wrong answer. Questions I still miss go into the Review
-   queue in docs/Learning-Path.md and are asked in the next day's review.
-6. If there's a Gen AI decision (prompt wording, model, limits), give me your
-   recommended option with a short reason AND its main downside.
-   I'll cross-check it; wait for my OK before going ahead.
-7. At the end of the session, give me a 5-point summary of what I learned
-   and say which Learning-Path topics I could now tick. If I finished a step,
-   ask what time I'm free tomorrow for the review + drill.
-
-If I ask you to just write Gen AI code to save time, remind me of this rule
-once. If I still want it, write it, then ask me to explain it line by line.
-
-The build plan is in `docs/Roadmap.md` and my learning plan (drills, weekly
-builds, topics, timeline, review queue) is in `docs/Learning-Path.md`. Read
-both at the start of a session. When you say where we are, use the Roadmap's
-phase and step numbers (for example "Phase 1, step 1.8"), not your own count.
-At the end of a session, tick finished steps in docs/Roadmap.md and update
-the Learning-Path logs and Progress section. Both files are copies of docs in
-my Claude Project, so tell me what changed so I can sync them.
-```
+## CLAUDE.md
+The "How to work with me (learning mode v3, from 2026-11-12)" block at the top of the repo `CLAUDE.md` is the Claude Code version of this method. If the method changes here, change that block too.
