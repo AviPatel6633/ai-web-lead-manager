@@ -1,12 +1,21 @@
 # Progress log
 
-One entry per session, newest at the bottom. "Finish session" adds the entry, and the scheduled runs read it to check whether the last session is finished (Learning-Path.md, Scheduled sessions).
+One entry per session, newest at the bottom. The scheduled runs read it to check whether the last session is finished (Learning-Path.md, Scheduled sessions).
 
-Entry format from 2026-12-01, one per session:
-- `- **<date> · <step>, <step> · done**` when the plan's definition of done is met
-- `- **<date> · <step> · partial (left: …)**` when it isn't
+## Entry format (from 2026-12-01)
+"Finish session" adds one dated entry per session, in this shape:
 
-followed by a short summary of what I learned. Entries before 2026-12-01 use the earlier format.
+```
+### <date> · session/<date>
+- **Steps done:** <step> done · <step> partial (left: …)
+- **Concepts learned:** the new ones, with their concept-list numbers
+- **I wrote:** the files and functions I wrote myself (I CODE parts, design docs, notes)
+- **Claude wrote:** the files Claude wrote or changed (CLAUDE CODES and REVIEW ONLY parts)
+- **Open doubts:** what's still unclear to me, in my words, or "none"
+- **Next step:** the next Roadmap step and its mode
+```
+
+A step counts as finished only when its entry marks it "done". Entries before 2026-12-01 use the earlier format.
 
 ## Entries
 - **2026-10-31 · Phase 1, step 1.8 done** (token/cost/latency logging; bea142a, merged into `main` with PR #2 as 46003c0)

@@ -79,9 +79,10 @@ Scheduled tasks prepare each session's plan on a session/<date> branch (see
 check out the newest session branch and read docs/Session-Plan.md. Never
 commit to main and never merge anything yourself.
 
-When I say "finish session": tick finished steps in docs/Roadmap.md, add an
-entry to docs/Progress-Log.md ("- **<date> · <steps> · done**", or
-"partial (left: ...)" if the plan's definition of done isn't met), add new
+When I say "finish session": tick finished steps in docs/Roadmap.md, add a
+dated entry to docs/Progress-Log.md in the format at the top of that file
+(steps done, each marked "done" or "partial (left: ...)"; concepts learned;
+what I wrote vs. what you wrote; open doubts; the next step), add new
 concepts to the concept list, and tell me any decision for Decisions.md.
 Then set docs/Session-Plan.md to "Status: finished" if the definition of
 done is met, or "Status: in progress" if not. Commit and push everything on

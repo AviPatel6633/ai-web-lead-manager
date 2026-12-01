@@ -151,7 +151,7 @@ Two scheduled tasks run "prepare session" on their own, so a plan is waiting whe
 
 Each run:
 1. Reads `CLAUDE.md`, `docs/Roadmap.md`, `docs/Learning-Path.md` and `docs/Progress-Log.md` from `main`, and `docs/Session-Plan.md` and `docs/Progress-Log.md` from the newest `session/<date>` branch.
-2. Treats the last session as finished only if its `Session-Plan.md` says "Status: finished" (or there is no plan yet), `Progress-Log.md` has a "done" entry for every step in that plan, and its session branch is merged into `main`.
+2. Treats the last session as finished only if its `Session-Plan.md` says "Status: finished" (or there is no plan yet), its `Progress-Log.md` entry marks every step in that plan as done, and its session branch is merged into `main`.
 3. If the last session isn't finished: prepares nothing and sends me the unfinished step, what's left in it and the same plan again. If it's finished but not merged yet, sends a reminder to merge.
 4. If it is finished: runs "prepare session" for the next step(s) whose needs are done, on a new branch `session/<date>` made from `main`. It writes only the CLAUDE CODES and REVIEW ONLY code (for I CODE steps, only the setup around my part), saves the plan to `docs/Session-Plan.md` with "Status: prepared", then commits and pushes that branch.
 5. Sends me a push notification with the plan or the reminder.
@@ -169,7 +169,7 @@ The status is `prepared` (plan ready), `in progress` (I stopped before the defin
 
 ## Finish session (Decision #39)
 When I say **"finish session"** (in Claude Code on my PC, where my code is):
-1. Update the docs: tick finished steps in `docs/Roadmap.md`, add an entry to `docs/Progress-Log.md`, add new concepts to the concept list, and tell me any decision to add to Decisions.md in the Claude Project.
+1. Update the docs: tick finished steps in `docs/Roadmap.md`; add a dated entry to `docs/Progress-Log.md` with the steps done (each marked done or partial), the concepts learned, what I wrote vs. what Claude wrote, my open doubts and the next step; add new concepts to the concept list; and tell me any decision to add to Decisions.md in the Claude Project.
 2. Set `docs/Session-Plan.md` to "Status: finished" if the plan's definition of done is met. If it isn't, set "Status: in progress": the Progress-Log entry says "partial" and what's left, and the next scheduled run sends me the rest of the plan instead of a new one.
 3. Commit and push everything on the session branch, so the next scheduled run can see it.
 4. If the session is finished, give me the link to open the pull request into `main`. I merge it myself; the next run prepares the next step only after that.
