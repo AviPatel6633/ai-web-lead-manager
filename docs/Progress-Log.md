@@ -1,0 +1,37 @@
+# Progress log
+
+One entry per session, newest at the bottom. "Finish session" adds the entry, and the scheduled runs read it to check whether the last session is finished (Learning-Path.md, Scheduled sessions).
+
+Entry format from 2026-12-01, one per session:
+- `- **<date> · <step>, <step> · done**` when the plan's definition of done is met
+- `- **<date> · <step> · partial (left: …)**` when it isn't
+
+followed by a short summary of what I learned. Entries before 2026-12-01 use the earlier format.
+
+## Entries
+- **2026-10-31 · Phase 1, step 1.8 done** (token/cost/latency logging; bea142a, merged into `main` with PR #2 as 46003c0)
+  1. `response.usage` gives `input_tokens`/`output_tokens`; the API counts them, not us. "Hi" cost ~208 input tokens because the ~180-token system prompt is sent on every call.
+  2. The LLM is stateless: every turn re-sends the whole history, so input cost grows each turn.
+  3. Cost = tokens × price per 1M; output is 5× input on Haiku 5.5 ($0.10 / $0.50). One "Hi" ≈ $0.00005.
+  4. Latency with `time.perf_counter()` (not `time.time()`), seconds × 1000 = ms; it measures what the user waited (network, queue, retries), not model speed.
+  5. Logging style: `%s` placeholders not f-strings, INFO not WARNING for normal events, log before anything that can `raise`; tag calls with `task` and pass it as a keyword argument.
+- **2026-11-01 · Phase 1, step 1.9 done** (model by task from a config map; merged in PR #3)
+  1. Callers name the task (`"chat"`), config picks the model: `llm_models_by_task` in `config.py`, looked up by `model_for_task` in `llm.py`. Changing a task's model is now one line of config (or `.env` as JSON).
+  2. Unknown task → fall back to `LLM_MODEL` + WARNING (a typo can't 503 the visitor); the risk is a silent wrong model, so the warning names the task and the fallback.
+  3. Mutable defaults: `={}` is created once and shared; pydantic `Field(default_factory=lambda: {...})` makes a new dict per instance.
+  4. Logging uses `%s`/`%r` + args (`%r` shows quotes, so empty or odd keys are visible); exceptions use f-strings because they don't format args.
+  5. Removing a constructor arg can pass startup and crash on the first request (`Depends` builds the client lazily); `monkeypatch` + `caplog` test config lookups and log lines without leaking state.
+- **2026-11-02 · Phase 1, step 1.10 done** (retry + backoff + timeout; merged in PR #5)
+  1. Temporary errors (connection/timeout, 408, 409, 429, 5xx) are worth a retry; permanent ones (400, 401, 403, 404) are not. `is_retryable` checks the class with `isinstance`, then the number with `status_code`.
+  2. Exponential backoff doubles the wait (0.5, 1, 2 … capped at 8s); jitter (`random.uniform(0.5, 1.0)`) spreads clients out. Linear (`0.5 * attempt`) is not exponential.
+  3. The SDK already retries (default 2) and waits up to 10 minutes; we set `max_retries=0` and `timeout=20` so our loop is the only one and it shows in the logs.
+  4. Bare `raise` re-raises the original error so `generate` still maps it to 502/503; `await asyncio.sleep` pauses one request, `time.sleep` freezes the server.
+  5. Worst case ≈ 61s per `/chat`; we ignore `retry-after`, and retries are only safe because chat has no side effects (idempotency).
+- **2026-11-02 · Phase 1, steps 1.11–1.14 done (`[cc]` plumbing, light routine)**: Express API proxy (PR #6), React chat page (PR #7), per-service `.env` files (1.13) and friendly errors (1.14), merged in PR #8; README run guide on `main` (8ed38b9). Takeaways: timeouts get longer at each layer (AI ~61 s < API 65 s < browser 70 s); visitors see friendly text while the technical reason goes to logs; `except` order matters for child classes (`APITimeoutError` before `APIConnectionError`).
+- **2026-11-12 · Switched to learning mode v3** (three tiers, Decision #32). v2 was too slow for 8 hours a week. Deployment learning moved to after the build (Decision #33). Phase 2 steps labelled with tiers in the Roadmap.
+- **2026-11-23 · Small fix from the 1.10 review done (T2)**: the retry WARNING in `_create_with_retries` now names the task, so once Phase 4 adds more tasks the logs show which one is retrying. Phase 1 is still at step 1.15 (demo).
+- **2026-12-01 · Switched to three modes** (Decision #34): I CODE, CLAUDE CODES, REVIEW ONLY, and every remaining Roadmap step has one. Timeline section removed (Decision #35). Old HTML Build Map pages, the career timeline page and the duplicate v2 Learning-Path copy deleted.
+- **2026-12-01 · Concept rule** (Decision #36): every new concept gets a five-part explanation in every mode, REVIEW ONLY included. Concept list added with the 34 concepts Phase 1 already uses (17 explained in the old format, 17 not yet).
+- **2026-12-01 · Prepare-ahead rule** (Decision #37): Claude may prepare a future step on its own `prep/` branch only when everything it needs is done, never the I CODE parts. Dependency map for every remaining step added to the Roadmap.
+- **2026-12-01 · "Prepare session" command** (Decision #38): saying "prepare session" with my hours gives today's plan: goal and steps with modes, concepts explained in five parts, my manual tasks, Claude's code changes, definition of done and a time estimate.
+- **2026-12-01 · Scheduled sessions** (Decision #39): two scheduled tasks prepare a plan before each session (weekdays 8:00 AM, weekends 2:00 AM, Asia/Kolkata) on a `session/<date>` branch; "finish session" closes a session; this progress log moved here from Learning-Path.
