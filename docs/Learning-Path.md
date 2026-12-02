@@ -155,6 +155,8 @@ The plan, in this order:
 5. **Definition of done**: the checks that prove the session is finished, such as tests passing, what I should see when I run it, and the step ticked.
 6. **Time estimate**: per block and in total. With hours given, the plan fits them; without, it comes in blocks of about an hour. If a step is too big for one session, Claude splits it so the session still ends at something working and testable, and says what moves to the next session.
 
+**Readable notes (2026-12-02):** every plan is also published as a doc I can read like notes, titled "Session <d Mon YYYY>: <the steps in a few words>", in the "Sessions" folder inside "AI Learning" on the Artifacts page. Its link goes on a `Notes:` line under `Status:` in `docs/Session-Plan.md`. It holds the goal, a table of the blocks, a drawing of the flow where there is one, the concept reminders, each new concept in five parts, and my tasks and the definition of done as tick-boxes. When the session is finished and merged, the next scheduled run adds a "How it went" section from its Progress-Log entry. Claude Code can't make these docs, so a plan made there gets only the `.md` file.
+
 ## Scheduled sessions (Decision #39)
 Two scheduled tasks run "prepare session" on their own, so a plan is waiting when I sit down: Monday to Friday before 8:00 AM and Saturday and Sunday before 2:00 AM (Asia/Kolkata). They run in the cloud on the GitHub repo, so my PC can be off.
 
@@ -162,7 +164,7 @@ Each run:
 1. Reads `CLAUDE.md`, `docs/Roadmap.md`, `docs/Learning-Path.md` and `docs/Progress-Log.md` from `main`, and `docs/Session-Plan.md` and `docs/Progress-Log.md` from the newest `session/<date>` branch.
 2. Treats the last session as finished only if its `Session-Plan.md` says "Status: finished" (or there is no plan yet), its `Progress-Log.md` entry marks every step in that plan as done, and its session branch is merged into `main`.
 3. If the last session isn't finished: prepares nothing and sends me the unfinished step, what's left in it and the same plan again. If it's finished but not merged yet, sends a reminder to merge.
-4. If it is finished: runs "prepare session" for the next step(s) whose needs are done, on a new branch `session/<date>` made from `main`. It writes only the CLAUDE CODES and REVIEW ONLY code (for I CODE steps, only the setup around my part), saves the plan to `docs/Session-Plan.md` with "Status: prepared", then commits and pushes that branch.
+4. If it is finished: runs "prepare session" for the next step(s) whose needs are done, on a new branch `session/<date>` made from `main`. It writes only the CLAUDE CODES and REVIEW ONLY code (for I CODE steps, only the setup around my part), saves the plan to `docs/Session-Plan.md` with "Status: prepared", publishes the readable notes in the "Sessions" folder, then commits and pushes that branch.
 5. Sends me a push notification with the plan or the reminder.
 
 A run never commits to `main`, never merges and never writes I CODE parts. The session branch is the prepared work's own branch, so it isn't listed under Prepared ahead in the Roadmap.
