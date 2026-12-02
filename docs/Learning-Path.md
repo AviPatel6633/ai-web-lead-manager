@@ -8,6 +8,15 @@
 **Scope (Decision #16):** every industry topic is built inside AIWebLeadManager (Roadmap.md Phases 0–12). The RAG and agent side demos are now project modules (Phase 5 knowledge base, Phase 9 sales agent). No separate side-demo repos.
 **Review scheduling:** one weekly review of about 20 minutes.
 
+## What changed from v3 (2026-12-01)
+- Three modes (I CODE, CLAUDE CODES, REVIEW ONLY) replace the T1–T3 tiers, and every remaining Roadmap step has one.
+- I CODE never shows the answer; v3 showed the solution after one try.
+- The check questions after each step are gone. Instead, every new concept gets a five-part explanation in every mode, tracked in the concept list.
+- "Prepare session" and "finish session" replace the end-of-session updates in seven places; scheduled tasks prepare each plan on a `session/<date>` branch.
+- Work is prepared ahead only when everything a step needs is done (dependency map in the Roadmap).
+- The dated timeline and the Build Map page are gone; progress lives in `docs/Progress-Log.md`.
+- Kept from v3: Python exercises, the weekly review, the per-phase rebuild, bug hunt and explain-back, design doc + demo, interview practice.
+
 ## Learning mode v4: the three modes (Decision #34, 2026-12-01)
 Every remaining Roadmap step has exactly one mode, written next to its step number. Claude names the mode at the start of the step, and I can change it.
 
