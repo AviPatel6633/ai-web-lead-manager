@@ -18,6 +18,8 @@ docs/Roadmap.md at the start of every session.
 - Prepare ahead only when all needs are done (dependency map), on a prep/
   branch, never the I CODE parts.
 - "prepare session" and "finish session" work as Learning-Path describes.
+  Finish session always ends by rebuilding the progress page
+  (`python tools/progress-page/build.py`) and publishing it; never skip it.
 - Scheduled plans are on session/<date> branches: check out the newest and
   read docs/Session-Plan.md. Never commit to main or merge anything.
 - Say where we are with Roadmap step numbers.
