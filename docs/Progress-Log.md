@@ -44,3 +44,11 @@ A step counts as finished only when its entry marks it "done". Entries before 20
 - **2026-12-01 · Prepare-ahead rule** (Decision #37): Claude may prepare a future step on its own `prep/` branch only when everything it needs is done, never the I CODE parts. Dependency map for every remaining step added to the Roadmap.
 - **2026-12-01 · "Prepare session" command** (Decision #38): saying "prepare session" with my hours gives today's plan: goal and steps with modes, concepts explained in five parts, my manual tasks, Claude's code changes, definition of done and a time estimate.
 - **2026-12-01 · Scheduled sessions** (Decision #39): two scheduled tasks prepare a plan before each session (weekdays 8:00 AM, weekends 2:00 AM, Asia/Kolkata) on a `session/<date>` branch; "finish session" closes a session; this progress log moved here from Learning-Path.
+
+### 2026-12-02 · session/2026-12-02
+- **Steps done:** walkthrough of `services/ai` done · 1.15 done (Phase 1 done)
+- **Concepts learned:** 2 messages, roles and the system prompt · 8 the effort setting · 9 server-side fallback (not on Haiku) · 11 the provider behind a `Protocol` · 18 exception family tree and `except` order · 19 provider errors → 502/503/504 · 21 pydantic request validation · 22 settings from `.env` · 24 `Depends` and `lru_cache` · 26 testing with a fake LLM and fixtures
+- **I wrote:** no code. Ran `pytest` on my PC; did experiments (a) first message from `assistant`, (b) `LLM_PROVIDER=openai`, (c) swapped `except` blocks in `llm.py`, and undid them; recorded the 3–5 min Phase 1 demo (clean start, real chat, usage log line, one hard problem). Demo link: not given at finish session yet
+- **Claude wrote:** `docs/Session-Plan.md` and the readable notes doc only; no code changes
+- **Open doubts:** none left. Asked in the notes doc and answered there: #9 fallback in simple terms (Haiku refusal → no retry → `LLMError` → 502; fallback only for non-Haiku models, so unused today) and #24 what `Depends` and `lru_cache` do
+- **Next step:** 2.0 **I CODE** Phase 2 design doc (schema, history strategy, Docker setup). Still owed for Phase 1: blank-file rebuild, bug hunt, 5-minute explain-back (Per-phase log in Learning-Path)

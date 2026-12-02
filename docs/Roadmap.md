@@ -1,7 +1,7 @@
 # AIWebLeadManager — Roadmap
 
-**Current phase:** Phase 1 — Local prototype (in progress) · **Next step:** 1.15
-**Last updated:** 2026-12-01
+**Current phase:** Phase 2 — Conversations persist + dev workflow (Phase 1 done 2026-12-02) · **Next step:** 2.0
+**Last updated:** 2026-12-02
 **Repo:** github.com/AviPatel6633/ai-web-lead-manager (private) · local: `E:\projects\ai-web-lead-manager`
 **Where this file lives:** `docs/Roadmap.md` in the repo (for Claude Code) and `claude/Roadmap.md` in the Claude Project (for chats). Keep both copies the same (Decision #22). Always say where we are with these step numbers (e.g. "Phase 1, step 1.9").
 **Working style:** learning mode v4, three modes (Decision #34, from 2026-12-01). Every remaining step has one mode, and Claude names it at the start of the step: **I CODE** (I write it from hints, never the answer) · **CLAUDE CODES** (Claude writes it, explains it properly and lists the files changed) · **REVIEW ONLY** (Claude writes it; I review a short summary and the diff). Every new concept gets a five-part explanation in every mode, tracked in the concept list (Decision #36). Criteria, examples and the concept list are in Learning-Path.md. Future steps may be prepared ahead only when everything they need is done (Decision #37, see Preparing work ahead)
@@ -38,7 +38,7 @@ Claude may prepare a future step ahead of time only if every step it needs is do
 - [x] API key only in `services/ai/.env` (git-ignored, verified)
 - [ ] Confirm the monthly spend limit is set in the Claude Console
 
-## Phase 1 — Local prototype (chat round trip) — in progress
+## Phase 1 — Local prototype (chat round trip) ✅ done (2026-12-02)
 Goal: type a message in a React page → Node → Python → LLM → reply shown.
 Learn first: how LLM APIs work · tokens and pricing · prompt basics · keys server-side · Python for AI (typing, pydantic, async/await)
 
@@ -56,7 +56,7 @@ Learn first: how LLM APIs work · tokens and pricing · prompt basics · keys se
 - [x] 1.12 `[cc]` Scaffold `apps/web` (React + Vite + TS): simple chat page, Vite proxies `/api` to `apps/api` (896838a, merged in PR #7, 2026-11-02; Decision #30)
 - [x] 1.13 `[cc]` `.env` handling across the three apps: one `.env.example` per service, each `.env` found from the service's own folder, config validated at startup (145b568, merged in PR #8, 2026-11-02; Decision #29)
 - [x] 1.14 `[cc]` Friendly errors when the Python service is down or slow: visitor messages by status, "Still thinking…" after 10 s, browser timeout 70 s, Claude timeouts → 504 (5ecf641, merged in PR #8, 2026-11-02; Decisions #27–28)
-- [ ] 1.15 **I CODE** **Now:** Phase 1 README run guide + recorded demo (README run guide done: 8ed38b9 on `main`, 2026-11-02; 3–5 min demo still to record)
+- [x] 1.15 **I CODE** Phase 1 README run guide + recorded demo (README run guide: 8ed38b9 on `main`, 2026-11-02; 3–5 min demo recorded 2026-12-02 on `session/2026-12-02`: clean start, real chat, usage log line, one hard problem explained)
 - [x] Commit + push the v2 learning block in `CLAUDE.md` (6354bad)
 - [x] Commit + push the 2026-10-31 docs sync: `docs/Roadmap.md`, `docs/Learning-Path.md`, `CLAUDE.md`, `docs/README.md` (dafafd6)
 - [x] Open the second PR from `phase-1/ai-service` into `main` (PR #2, merged 2026-10-31 as 46003c0)
@@ -64,8 +64,8 @@ Learn first: how LLM APIs work · tokens and pricing · prompt basics · keys se
 - [x] Merge PR #3 (`phase-1/model-per-task`, step 1.9) into `main` (9364be7, 2026-11-01)
 - [x] Commit + push the 2026-11-02 docs fixes, then open + merge the PR from `phase-1/retry-backoff` (step 1.10) into `main` (PR #5)
 - [x] Merge the PR from `phase-1/env-handling` (steps 1.13 + 1.14) into `main` (PR #8, 48e5c7f)
-- [x] `[me]` **T2** Small fix from the 1.10 review: add the `task` name to the retry WARNING in `_create_with_retries`, so Phase 4 can tell which task is retrying (e5cc7f4 on `phase-1/retry-task-log`, 2026-11-23; not merged into `main` yet)
-- [ ] **CLAUDE CODES** Learning walkthrough of `services/ai` file by file, with `prompts.py` and `llm.py` explained deeply (checklist in Learning-Path.md)
+- [x] `[me]` **T2** Small fix from the 1.10 review: add the `task` name to the retry WARNING in `_create_with_retries`, so Phase 4 can tell which task is retrying (e5cc7f4 on `phase-1/retry-task-log`, 2026-11-23; merged in PR #9 as 452a3d9)
+- [x] **CLAUDE CODES** Learning walkthrough of `services/ai` file by file, with `prompts.py` and `llm.py` explained deeply (checklist in Learning-Path.md) (2026-12-02 on `session/2026-12-02`: the `/chat` request flow, concepts 2, 8, 9, 11, 18, 19, 21, 22, 24, 26 in five parts, experiments (a)–(c); no code changes)
 
 ## Phase 2 — Conversations persist + dev workflow
 Goal: chats are saved, the model remembers earlier messages, tests run on every push.
@@ -245,13 +245,13 @@ Learn first: discovery calls · scoping and success metrics · stakeholder updat
 - [ ] 12.7 **I CODE** Case study + 10-minute portfolio demo
 
 ## Dependency map
-**Needs** = the steps whose code, schema or decision a step uses (direct ones only; their own needs come with them). — means nothing unfinished: Phase 1 steps 1.1–1.14 are done. Each phase's demo needs the whole phase, and a phase still starts only when the previous one runs end to end.
+**Needs** = the steps whose code, schema or decision a step uses (direct ones only; their own needs come with them). — means nothing unfinished: Phase 1 is done (2026-12-02). Each phase's demo needs the whole phase, and a phase still starts only when the previous one runs end to end.
 
 ### Phase 1
 | Step | Mode | Needs | Note |
 |---|---|---|---|
-| 1.15 | I CODE | — |  |
-| Walkthrough of `services/ai` | CLAUDE CODES | — |  |
+| 1.15 | I CODE | — | done 2026-12-02 |
+| Walkthrough of `services/ai` | CLAUDE CODES | — | done 2026-12-02 |
 
 ### Phase 2
 | Step | Mode | Needs | Note |

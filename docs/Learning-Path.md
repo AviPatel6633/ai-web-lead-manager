@@ -3,7 +3,7 @@
 **Goal (updated 2026-11-12):** move from web developer (3 yrs) to AI Engineer / FDE and be **industry ready** from this one project. The project must be finished and explainable before I start applying after April 2027, so speed now matters as much as depth. Depth goes where interviews look: the core Gen AI path.
 **Learning mode v4 started:** Tuesday 2026-12-01 (three modes, Decision #34: I CODE, CLAUDE CODES, REVIEW ONLY; replaces the v3 tiers from 2026-11-12).
 **Time budget:** about 8 hours a week.
-**Last updated:** 2026-12-01 (learning mode v4: three modes, concept rule, prepare and finish session, scheduled sessions; timeline removed)
+**Last updated:** 2026-12-02 (walkthrough done: 10 concepts in five parts; Phase 1 done)
 **Where this file lives:** `docs/Learning-Path.md` in the repo (for Claude Code) and `claude/Learning-Path.md` in the Claude Project (for chats). Keep both copies the same (Decision #22). The build plan is copied the same way: `docs/Roadmap.md` in the repo and Roadmap.md in the Claude Project. Phase and step numbers in this file follow that Roadmap (phases 0–12, steps like 1.9). The progress log (`docs/Progress-Log.md`) and the current session plan (`docs/Session-Plan.md`) live only in the repo, because the scheduled runs read them there.
 **Scope (Decision #16):** every industry topic is built inside AIWebLeadManager (Roadmap.md Phases 0–12). The RAG and agent side demos are now project modules (Phase 5 knowledge base, Phase 9 sales agent). No separate side-demo repos.
 **Review scheduling:** one weekly review of about 20 minutes.
@@ -206,11 +206,13 @@ Step numbers are the Roadmap's. From Phase 2 on, what I write is set by the I CO
 
 ### Catch-up: understand what's already built (services/ai)
 This is a CLAUDE CODES walkthrough: Claude explains `services/ai` file by file, starting with how one /chat request flows through the code; `prompts.py` and `llm.py` get the deep explanation.
-- [ ] config / settings (.env loading)
-- [ ] prompts.py (system prompt — most important Gen AI file)
-- [ ] llm.py (LLMClient, request to Claude, usage + cost log, reply back)
-- [ ] main.py (/health, /chat, validation, errors)
-- [ ] tests (fake LLM)
+- [x] config / settings (.env loading)
+- [x] prompts.py (system prompt — most important Gen AI file): reminder only on 2026-12-02 (concept 3, old format); say "redo concept 3" for the five-part version
+- [x] llm.py (LLMClient, request to Claude, usage + cost log, reply back)
+- [x] main.py (/health, /chat, validation, errors)
+- [x] tests (fake LLM)
+
+Done 2026-12-02 on `session/2026-12-02` (Progress-Log entry of that date).
 
 ## Topics — learn each right before the phase that needs it
 **Tick a topic only when:** (1) I can explain it in my own words, and (2) for I CODE topics, I wrote the code for it myself (in the step or the per-phase rebuild). Phone sessions: "teach me topic X with a quiz".
@@ -313,31 +315,31 @@ Every concept met in the project, so nothing is missed or explained twice. Claud
 | # | Concept | First met | Where in our code | Explained |
 |---|---|---|---|---|
 | 1 | The LLM is stateless: the full history is sent on every call | 1.2 | `services/ai/app/main.py` `chat()`; `llm.py` `to_claude_messages()` | Old format (1.8) |
-| 2 | Messages, roles, and the system prompt as a separate field | 1.2 | `services/ai/app/schemas.py` `ChatMessage`; `llm.py` `ClaudeClient.generate()` | Not yet |
+| 2 | Messages, roles, and the system prompt as a separate field | 1.2 | `services/ai/app/schemas.py` `ChatMessage`; `llm.py` `ClaudeClient.generate()` | 5-part (2026-12-02, walkthrough) |
 | 3 | The lead-qualifying system prompt | 1.3 | `services/ai/app/prompts.py` `SYSTEM_PROMPT` | Old format (1.3) |
 | 4 | Tokens: input vs output, counted by the API | 1.8 | `services/ai/app/llm.py` `ClaudeClient.generate()` (`response.usage`) | Old format (1.8) |
 | 5 | `max_tokens` and `stop_reason` (cut-off reply, refusal) | 1.7 | `services/ai/app/llm.py` `reply_text()` | Old format (1.7) |
 | 6 | Cost per call from tokens × price | 1.8 | `services/ai/app/llm.py` `estimate_cost()`, `PRICES_PER_MTOK` | Old format (1.8) |
 | 7 | Measuring latency with `time.perf_counter()` | 1.8 | `services/ai/app/llm.py` `ClaudeClient.generate()` | Old format (1.8) |
-| 8 | The effort setting (`output_config`) | Phase 1 | `services/ai/app/llm.py` `ClaudeClient.generate()` | Not yet |
-| 9 | Server-side fallback when a model declines (not on Haiku) | Phase 1 | `services/ai/app/llm.py` `ClaudeClient.generate()` | Not yet |
+| 8 | The effort setting (`output_config`) | Phase 1 | `services/ai/app/llm.py` `ClaudeClient.generate()` | 5-part (2026-12-02, walkthrough) |
+| 9 | Server-side fallback when a model declines (not on Haiku) | Phase 1 | `services/ai/app/llm.py` `ClaudeClient.generate()` | 5-part (2026-12-02, walkthrough) |
 | 10 | Model per task from a config map, fallback with a warning | 1.9 | `services/ai/app/config.py` `llm_models_by_task`; `llm.py` `model_for_task()` | Old format (1.9) |
-| 11 | The provider behind an interface (`Protocol`) | 1.2 | `services/ai/app/llm.py` `LLMClient`, `ClaudeClient` | Not yet |
+| 11 | The provider behind an interface (`Protocol`) | 1.2 | `services/ai/app/llm.py` `LLMClient`, `ClaudeClient` | 5-part (2026-12-02, walkthrough) |
 | 12 | Retryable vs permanent errors | 1.10 | `services/ai/app/llm.py` `is_retryable()` | Old format (1.10) |
 | 13 | Exponential backoff with jitter | 1.10 | `services/ai/app/llm.py` `backoff_delay()` | Old format (1.10) |
 | 14 | The retry loop: `return` inside `try`, bare `raise`, narrow `except` | 1.10 | `services/ai/app/llm.py` `ClaudeClient._create_with_retries()` | Old format (1.10) |
 | 15 | Timeout per attempt; the SDK's own retries turned off (`max_retries=0`) | 1.10 | `services/ai/app/llm.py` `ClaudeClient.__init__()` | Old format (1.10) |
 | 16 | Idempotency: when a retry is safe | 1.10 | `services/ai/app/llm.py` `ClaudeClient._create_with_retries()` | Old format (1.10) |
 | 17 | The timeout chain: each outer layer waits longer (~61 s < 65 s < 70 s) | 1.10 | `services/ai/app/llm.py`; `apps/api/src/app.ts`; `apps/web/src/api.ts` | Old format (1.10) |
-| 18 | Exception classes as a family tree, and why `except` order matters | 1.14 | `services/ai/app/llm.py` `ClaudeClient.generate()` | Not yet |
-| 19 | Turning provider errors into HTTP status codes (502, 503, 504) | 1.4 | `services/ai/app/main.py` exception handlers | Not yet |
+| 18 | Exception classes as a family tree, and why `except` order matters | 1.14 | `services/ai/app/llm.py` `ClaudeClient.generate()` | 5-part (2026-12-02, walkthrough) |
+| 19 | Turning provider errors into HTTP status codes (502, 503, 504) | 1.4 | `services/ai/app/main.py` exception handlers | 5-part (2026-12-02, walkthrough) |
 | 20 | `async`/`await` and the event loop (`asyncio.sleep` vs `time.sleep`) | 1.10 | `services/ai/app/llm.py` `ClaudeClient._create_with_retries()` | Old format (1.10) |
-| 21 | Request validation with pydantic (limits, turn order) | 1.4 | `services/ai/app/schemas.py` `ChatRequest.check_turn_order()` | Not yet |
-| 22 | Settings from `.env` with pydantic-settings | 1.2 | `services/ai/app/config.py` `Settings` | Not yet |
+| 21 | Request validation with pydantic (limits, turn order) | 1.4 | `services/ai/app/schemas.py` `ChatRequest.check_turn_order()` | 5-part (2026-12-02, walkthrough) |
+| 22 | Settings from `.env` with pydantic-settings | 1.2 | `services/ai/app/config.py` `Settings` | 5-part (2026-12-02, walkthrough) |
 | 23 | Mutable default values and `default_factory` | 1.9 | `services/ai/app/config.py` `llm_models_by_task` | Old format (1.9) |
-| 24 | FastAPI dependency injection (`Depends`) and a cached client (`lru_cache`) | 1.2 | `services/ai/app/main.py` `chat()`; `llm.py` `get_llm_client()` | Not yet |
+| 24 | FastAPI dependency injection (`Depends`) and a cached client (`lru_cache`) | 1.2 | `services/ai/app/main.py` `chat()`; `llm.py` `get_llm_client()` | 5-part (2026-12-02, walkthrough) |
 | 25 | Logging: `%s` placeholders, log levels, log before anything that can raise | 1.8 | `services/ai/app/llm.py` | Old format (1.8) |
-| 26 | Testing with a fake LLM and pytest fixtures | 1.5 | `services/ai/tests/test_chat.py` `FakeLLM`, `use_llm` | Not yet |
+| 26 | Testing with a fake LLM and pytest fixtures | 1.5 | `services/ai/tests/test_chat.py` `FakeLLM`, `use_llm` | 5-part (2026-12-02, walkthrough) |
 | 27 | `monkeypatch` and `caplog` in tests | 1.9 | `services/ai/tests/test_chat.py` `fake_models`; `test_retry.py` `sleeps` | Old format (1.9) |
 | 28 | The API proxy: the browser never talks to the AI service or the LLM | 1.11 | `apps/api/src/app.ts` `createApp()` | Not yet |
 | 29 | Request timeouts with `AbortSignal.timeout` | 1.11 | `apps/api/src/app.ts` `createApp()`; `apps/web/src/api.ts` `sendChat()` | Not yet |
@@ -384,6 +386,7 @@ Current level: **L1** · Passes in a row: 0
 ## Per-phase log (rebuild, bug hunt, explain-back)
 | Phase | Rebuild | Bug hunt | Explain-back | Notes |
 |---|---|---|---|---|
+| 1 | not yet | not yet | not yet | Phase 1 done 2026-12-02 (demo recorded); these three are still owed |
 
 ## Progress
 The progress log moved to `docs/Progress-Log.md` in the repo on 2026-12-01, so the scheduled runs can read it.
