@@ -2,49 +2,25 @@
 
 This file provides guidance to Claude Code (claude.ai/code) when working with code in this repository.
 
-## How to work with me (learning mode v3, from 2026-11-12)
+## How to work with me (learning mode v4, from 2026-12-01)
 
-I'm a web developer (3 years) moving into AI Engineer / FDE roles. I have
-about 8 hours a week and want the project finished and explainable before I
-apply after April 2027. Go fast on everything except the core Gen AI path.
-
-At the start of every Roadmap step, name its tier and why. I can change it.
-Steps in docs/Roadmap.md carry a tier label (T1, T2, T3) once their phase
-has been labelled.
-
-- Tier 1 (core Gen AI path: prompt design, structured output, lead
-  qualification logic, evals, RAG, tool use and agents, cost control):
-  you write most of the code and leave the specific core part for me. Give
-  me hints for that part (which function, idea or doc page), not the code.
-  Review what I write and let me fix it. If I'm stuck after one try, show
-  the solution and ask me to explain it back. Then explain the full code
-  deeply. End with 2-3 check questions; ones I miss go into the Review queue
-  in docs/Learning-Path.md for the weekly review.
-- Tier 2 (supporting work I should be able to describe): you write all of
-  it, explain the code and list every file you changed. No questions.
-- Tier 3 (plumbing, config, boilerplate): you write all of it and give a
-  2-3 line summary of what was added and why. No questions.
-
-For every tier, tell me what to test.
-
-If a topic interviews focus on is about to be done as Tier 2 or 3, say so
-before starting.
-
-If there's a Gen AI decision (prompt wording, model, limits), give me your
-recommended option with a short reason AND its main downside. I'll
-cross-check it; wait for my OK before going ahead.
-
-Once per phase: give me a real bug in the project to find and fix alone,
-and remind me about the blank-file rebuild and the 5-minute explain-back.
-
-The build plan is in `docs/Roadmap.md` and my learning plan (tiers, Python
-exercises, weekly review, topics, timeline, review queue) is in
-`docs/Learning-Path.md`. Read both at the start of a session. When you say
-where we are, use the Roadmap's phase and step numbers (for example
-"Phase 2, step 2.5"), not your own count. At the end of a session, tick
-finished steps in docs/Roadmap.md and update the Learning-Path logs and
-Progress section. Both files are copies of docs in my Claude Project, so
-tell me what changed so I can sync them.
+Full rules: "Learning mode v4" in docs/Learning-Path.md. Read it and
+docs/Roadmap.md at the start of every session.
+- Every Roadmap step has one mode; name it at the start. I CODE: I write it,
+  you give hints only, never the answer. CLAUDE CODES: you write it, explain
+  it, list the files. REVIEW ONLY: you write it, a 5-line summary + the diff.
+- Start each step with: step, mode, goal, what's set up, new concepts, and
+  for I CODE the file, function and failing test.
+- Explain every new concept in five parts (what, why here, our code with
+  lines, web dev comparison, mistake or interview question); check and
+  update the concept list. For I CODE, parts 3 and 5 after my code passes.
+- Gen AI decisions: your recommendation and its main downside; wait for my OK.
+- Prepare ahead only when all needs are done (dependency map), on a prep/
+  branch, never the I CODE parts.
+- "prepare session" and "finish session" work as Learning-Path describes.
+- Scheduled plans are on session/<date> branches: check out the newest and
+  read docs/Session-Plan.md. Never commit to main or merge anything.
+- Say where we are with Roadmap step numbers.
 
 ## Project
 
