@@ -81,9 +81,10 @@ AI service (run from `services\ai` with the venv active):
 uvicorn app.main:app --reload --port 8000
 pytest
 pytest tests/test_health.py::test_health_returns_ok
+ruff check .
 ```
 
-The first runs the dev server, the second runs all tests, the third runs a single test.
+The first runs the dev server, the second runs all tests, the third runs a single test, the fourth lints (rules in `pyproject.toml`; `ruff check . --fix` fixes what it can).
 
 API (run from `apps\api`; first time: `npm install`):
 
@@ -108,6 +109,8 @@ npm run build
 ```
 
 `npm run dev` serves the chat page on http://localhost:5173 (needs the API and AI service running for real replies). `npm test` runs Vitest + Testing Library in jsdom with a stubbed `fetch`. `npm run build` typechecks and writes `dist/`.
+
+CI (`.github/workflows/ci.yml`) runs on every push, one job per service: `services/ai` runs `ruff check .` and `pytest`; `apps/api` runs `npm ci`, `npm run typecheck` and `npm test`; `apps/web` runs the same plus `npm run build`. It needs no secrets. Results are in the repo's Actions tab.
 
 ## Conventions
 
