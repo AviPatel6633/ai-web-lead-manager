@@ -181,7 +181,8 @@ When I say **"finish session"** (in Claude Code on my PC, where my code is):
 1. Update the docs: tick finished steps in `docs/Roadmap.md`; add a dated entry to `docs/Progress-Log.md` with the steps done (each marked done or partial), the concepts learned, what I wrote vs. what Claude wrote, my open doubts and the next step; add new concepts to the concept list; and tell me any decision to add to Decisions.md in the Claude Project.
 2. Set `docs/Session-Plan.md` to "Status: finished" if the plan's definition of done is met. If it isn't, set "Status: in progress": the Progress-Log entry says "partial" and what's left, and the next scheduled run sends me the rest of the plan instead of a new one.
 3. Commit and push everything on the session branch, so the next scheduled run can see it.
-4. If the session is finished, give me the link to open the pull request into `main`. I merge it myself; the next run prepares the next step only after that.
+4. **Refresh the progress page, every time** (finished or in progress, never skipped; added 2026-12-02): on the session branch run `python tools/progress-page/build.py`, then publish `tools/progress-page/out/index.html` as a new version of the "AILearing Progress" artifact (https://claude.ai/artifact/LxnKkf8sqhqy16r1JvggW4), keeping its title. If this session can't publish artifacts (Claude Code on my PC may not have the tool), it says so plainly, and the next scheduled run rebuilds and publishes the page before anything else.
+5. If the session is finished, give me the link to open the pull request into `main`. I merge it myself; the next run prepares the next step only after that.
 
 ## Project per-step routine
 1. Open the plan a scheduled task prepared (or say **"prepare session"**, above), or pick a step from `docs/Roadmap.md` (same as Roadmap.md in the Claude Project) and give Claude its step number, e.g. "step 2.5".

@@ -1,0 +1,366 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>AILearing Progress</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Outfit:wght@600;700&family=Inter:wght@400;500;600&display=swap">
+<style>
+/* VOICE everyday learning tracker: proud of the progress, calm, easy to scan
+   IDEA a transit route map: the 13 phases are stations on one line, and you are the train
+   PICTURE the route across the sky band, track filled to your station, rings showing each phase's share done
+   COLOUR sky band #4fb3e8, white ground, ink #10223a, orange #ff7a1a for where you are and for I CODE; night #0b1726
+   TYPE Outfit 700 for titles and figures, Inter for text
+   LAYOUT laptop: title and figures over the full-width route, then today, phases, concepts, topics, diary; phone: stacked, route turns vertical */
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#0b1726);--ink:light-dark(#10223a,#e6eef6);--muted:light-dark(#4c5d70,#9db0c2);--band:light-dark(#4fb3e8,#123352);--bandink:light-dark(#07192e,#eaf3fb);--line:light-dark(#d8e2eb,#24384f);--card:light-dark(#f3f8fc,#0f2239);--acc:light-dark(#ff7a1a,#ff8b36);--icode:light-dark(#ffe4d0,#47250c);--icodeink:light-dark(#9a3a05,#ffbe8c);--ccode:light-dark(#d5ecf9,#133b57);--ccodeink:light-dark(#0b4a72,#a9dcfb);--review:light-dark(#e7ebf0,#1d2c3e);--reviewink:light-dark(#3e4c5c,#b8c6d4)}
+:root[data-theme=light]{color-scheme:light}
+:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html{scroll-padding-top:72px;scroll-behavior:smooth}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Inter,system-ui,-apple-system,"Segoe UI",sans-serif;overflow-x:clip}
+h1,h2,h3{font-family:Outfit,Inter,system-ui,sans-serif;line-height:1.05;letter-spacing:-.02em;margin:0;text-wrap:balance}
+h1{font-size:clamp(32px,5vw,50px);font-weight:700}
+h2{font-size:clamp(26px,3.4vw,34px);font-weight:700}
+h3{font-size:19px;font-weight:600;letter-spacing:-.01em}
+p{margin:0}
+code{font:14px/1.4 ui-monospace,SFMono-Regular,Consolas,monospace;background:color-mix(in srgb,var(--ink) 8%,transparent);padding:1px 5px;border-radius:5px;overflow-wrap:anywhere}
+.wrap{max-width:1240px;margin:0 auto}
+.band{padding-block:clamp(28px,4vw,56px);padding-left:max(5vw,16px);padding-right:max(5vw,16px)}
+.sky{background:var(--band);color:var(--bandink)}
+.sky code{background:color-mix(in srgb,var(--bandink) 12%,transparent)}
+.lede{font-size:18px;max-width:62ch;margin-top:12px}
+.figs{display:grid;grid-template-columns:repeat(auto-fit,minmax(9.5em,1fr));gap:12px 28px;margin-top:26px}
+.fig-n{font:700 clamp(30px,4vw,42px)/1 Outfit,Inter,sans-serif;letter-spacing:-.02em;white-space:nowrap}
+.fig-n small{font-size:.5em;font-weight:600;opacity:.75}
+.fig-l{font-size:14px;margin-top:4px}
+.route{position:relative;height:200px;margin-top:22px}
+.route>svg{position:absolute;inset:0;width:100%;height:100%;overflow:visible}
+.route text{paint-order:stroke;stroke:var(--band);stroke-width:4px;stroke-linejoin:round}
+.trk{stroke-dasharray:var(--len);stroke-dashoffset:var(--len);animation:draw 1.2s ease-out .2s forwards}
+@keyframes draw{to{stroke-dashoffset:0}}
+@media(prefers-reduced-motion:reduce){.trk{animation:none;stroke-dashoffset:0}html{scroll-behavior:auto}}
+nav.jump{position:sticky;top:0;z-index:5;background:color-mix(in srgb,var(--bg) 92%,transparent);backdrop-filter:blur(6px);border-bottom:1px solid var(--line)}
+nav.jump .wrap{display:flex;gap:6px;overflow-x:auto;padding:10px max(5vw,16px)}
+nav.jump a{flex:none;color:var(--ink);text-decoration:none;font-weight:500;font-size:15px;padding:8px 14px;border-radius:999px;min-height:40px;display:inline-flex;align-items:center}
+nav.jump a:hover,nav.jump a:focus-visible{background:var(--card)}
+@media(max-width:899px){nav.jump{position:static}}
+section{scroll-margin-top:72px}
+.head{display:flex;flex-wrap:wrap;align-items:end;justify-content:space-between;gap:12px 24px;margin-bottom:20px}
+.head p{color:var(--muted);max-width:60ch}
+.chip{display:inline-flex;align-items:center;gap:6px;font-size:13px;font-weight:600;padding:3px 10px;border-radius:999px;white-space:nowrap;line-height:1.5}
+.m-icode{background:var(--icode);color:var(--icodeink)}
+.m-ccode{background:var(--ccode);color:var(--ccodeink)}
+.m-review{background:var(--review);color:var(--reviewink)}
+.m-old{background:transparent;color:var(--muted);box-shadow:inset 0 0 0 1px var(--line)}
+.today{display:grid;grid-template-columns:minmax(0,1.3fr) minmax(0,1fr);gap:20px}
+@media(max-width:820px){.today{grid-template-columns:minmax(0,1fr)}}
+.panel{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:22px}
+.panel h3{margin-bottom:10px}
+.date{font:700 clamp(24px,3vw,30px)/1.1 Outfit,Inter,sans-serif;letter-spacing:-.02em}
+.row{display:flex;flex-wrap:wrap;align-items:center;gap:8px 12px}
+.steps-today{list-style:none;padding:0;margin:16px 0 0;display:grid;gap:10px}
+.steps-today li{display:flex;flex-wrap:wrap;align-items:center;gap:8px 12px;padding:12px 14px;background:var(--bg);border:1px solid var(--line);border-radius:12px}
+.steps-today b{font-size:17px}
+.blocks{display:grid;gap:10px;margin-top:14px}
+.blk{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:12px;align-items:baseline}
+.blk span:first-child{font:700 18px Outfit,Inter,sans-serif;color:var(--acc)}
+.blk em{font-style:normal;color:var(--muted);white-space:nowrap}
+.notes{display:inline-flex;align-items:center;min-height:44px;margin-top:16px;padding:0 18px;border-radius:999px;background:var(--ink);color:var(--bg);font-weight:600;text-decoration:none}
+.notes:hover{background:var(--acc);color:#fff}
+.tlist{list-style:none;padding:0;margin:12px 0 0;display:grid;gap:10px}
+.tlist li{display:grid;grid-template-columns:2.8em minmax(0,1fr);gap:8px;align-items:baseline}
+.tlist a{color:inherit;text-decoration-color:var(--line);text-underline-offset:3px}
+.tn{font:700 17px Outfit,Inter,sans-serif;color:var(--acc);font-variant-numeric:tabular-nums}
+.tools{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.tools button{font:inherit;font-size:14px;font-weight:500;min-height:40px;padding:0 14px;border-radius:999px;border:1px solid var(--line);background:var(--bg);color:var(--ink);cursor:pointer}
+.tools button[aria-pressed=true]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.tools label{display:inline-flex;align-items:center;gap:8px;font-size:14px;min-height:40px;padding:0 6px;cursor:pointer}
+.tools input[type=checkbox]{width:18px;height:18px;accent-color:var(--acc)}
+.search{font:inherit;font-size:16px;min-height:44px;padding:0 14px;border-radius:12px;border:1px solid var(--line);background:var(--bg);color:var(--ink);width:min(100%,340px)}
+:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
+details.ph{border-top:1px solid var(--line)}
+details.ph:last-of-type{border-bottom:1px solid var(--line)}
+details.ph summary{list-style:none;cursor:pointer;display:grid;grid-template-columns:52px minmax(0,1fr) minmax(90px,200px) auto;gap:16px;align-items:center;padding:16px 4px}
+details.ph summary::-webkit-details-marker{display:none}
+.pn{width:44px;height:44px;border-radius:50%;display:grid;place-items:center;font:700 18px Outfit,Inter,sans-serif;border:2px solid var(--ink)}
+.pn.done{background:var(--ink);color:var(--bg)}
+.pn.now{border-color:var(--acc);color:var(--acc)}
+.pt b{font-size:18px;font-family:Outfit,Inter,sans-serif;font-weight:600}
+.pt small{display:block;color:var(--muted);font-size:14px}
+.bar{height:10px;border-radius:99px;background:var(--line);overflow:hidden}
+.bar i{display:block;height:100%;background:var(--ink);border-radius:99px}
+.bar.now i{background:var(--acc)}
+.pc{font-variant-numeric:tabular-nums;white-space:nowrap;color:var(--muted);font-size:14px;text-align:right}
+@media(max-width:600px){details.ph summary{grid-template-columns:44px minmax(0,1fr) auto}.ph .bar{grid-column:2/4}}
+.pbody{padding:0 4px 20px 72px}
+@media(max-width:600px){.pbody{padding-left:4px}}
+.meta{color:var(--muted);font-size:15px;margin-bottom:12px;max-width:80ch}
+.meta b{color:var(--ink);font-weight:600}
+ul.sl{list-style:none;margin:0;padding:0;display:grid;gap:2px}
+ul.sl li{display:grid;grid-template-columns:24px 3.2em minmax(0,1fr) auto;gap:10px;align-items:baseline;padding:8px 0;border-bottom:1px dashed var(--line)}
+ul.sl li.d{color:var(--muted)}
+ul.sl li.now{background:linear-gradient(90deg,color-mix(in srgb,var(--acc) 12%,transparent),transparent);border-radius:8px}
+.ck{width:18px;height:18px;border-radius:50%;border:2px solid var(--line);display:inline-block;transform:translateY(3px)}
+.d .ck{background:var(--ink);border-color:var(--ink);box-shadow:inset 0 0 0 3px var(--bg)}
+.sn{font-variant-numeric:tabular-nums;font-weight:600;white-space:nowrap}
+@media(max-width:600px){ul.sl li{grid-template-columns:22px 2.8em minmax(0,1fr)}ul.sl li .chip{grid-column:3}}
+.empty{color:var(--muted);padding:12px 0}
+.cgrid{display:grid;gap:26px}
+.cg h3{margin-bottom:8px}
+.crow{display:grid;grid-template-columns:2.4em minmax(0,1fr) auto;gap:4px 14px;align-items:baseline;padding:12px 0;border-bottom:1px solid var(--line)}
+.crow .cn{font:700 18px Outfit,Inter,sans-serif;color:var(--muted);font-variant-numeric:tabular-nums}
+.crow .cw{grid-column:2;color:var(--muted);font-size:14px}
+.crow .cs{grid-row:1;grid-column:3;display:flex;gap:6px;flex-wrap:wrap;justify-content:end}
+.s-five{background:var(--ink);color:var(--bg)}
+.s-old{background:var(--ccode);color:var(--ccodeink)}
+.s-not{box-shadow:inset 0 0 0 1px var(--line);color:var(--muted)}
+.s-today{background:var(--acc);color:#fff}
+.tgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,270px),1fr));gap:14px}
+.tcard{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:16px 18px}
+.tcard h3{font-size:17px}
+.tcard .tc{color:var(--muted);font-size:14px;margin:2px 0 10px}
+.tcard ul{list-style:none;padding:0;margin:0;display:grid;gap:8px;font-size:15px}
+.tcard li{display:grid;grid-template-columns:20px minmax(0,1fr);gap:8px;align-items:baseline}
+.tcard li.d .ck{background:var(--ink);border-color:var(--ink);box-shadow:inset 0 0 0 3px var(--card)}
+.tcard.now{border-color:var(--acc)}
+.diary{display:grid;gap:0}
+.day{display:grid;grid-template-columns:150px minmax(0,1fr);gap:20px;padding:20px 0;border-top:1px solid var(--line)}
+.day:last-child{border-bottom:1px solid var(--line)}
+.dd{font:700 20px/1.15 Outfit,Inter,sans-serif}
+.dd small{display:block;font:500 14px Inter,sans-serif;color:var(--muted);margin-top:2px}
+.ent+.ent{margin-top:14px}
+.ent b{font-weight:600}
+.ent .nt{color:var(--muted);font-size:15px}
+.ent ol,.ent ul{margin:8px 0 0;padding-left:20px;display:grid;gap:4px;font-size:15px}
+.src{font-size:13px;color:var(--muted)}
+@media(max-width:600px){.day{grid-template-columns:minmax(0,1fr);gap:8px}}
+footer{color:var(--muted);font-size:14px}
+footer p+p{margin-top:6px}
+</style>
+</head>
+<body>
+<header class="band sky">
+  <div class="wrap">
+    <h1 id="title">Your learning route</h1>
+    <p class="lede" id="lede"></p>
+    <div class="figs" id="figs"></div>
+    <div class="route" id="route" role="img" aria-label="Route map of the 13 phases"><svg id="routesvg"></svg></div>
+  </div>
+</header>
+<nav class="jump" aria-label="Sections"><div class="wrap"><a href="#today">Today</a><a href="#phases">Phases and steps</a><a href="#concepts">Concepts</a><a href="#topics">Topics</a><a href="#diary">Diary</a></div></nav>
+<main>
+  <section class="band" id="today"><div class="wrap">
+    <div class="head"><h2 id="todayh">Today's session</h2><p id="todayp">The plan a scheduled task or "prepare session" made. The full version is in <code>docs/Session-Plan.md</code> on the session branch.</p></div>
+    <div class="today" id="todaybox"></div>
+  </div></section>
+  <section class="band" id="phases" style="padding-top:0"><div class="wrap">
+    <div class="head"><h2>Phases and steps</h2>
+      <div class="tools" id="ptools" aria-label="Filter steps">
+        <button type="button" data-f="all" aria-pressed="true">All</button>
+        <button type="button" data-f="I CODE" aria-pressed="false">I CODE</button>
+        <button type="button" data-f="CLAUDE CODES" aria-pressed="false">CLAUDE CODES</button>
+        <button type="button" data-f="REVIEW ONLY" aria-pressed="false">REVIEW ONLY</button>
+        <label><input type="checkbox" id="hidedone"> Hide done</label>
+      </div>
+    </div>
+    <div id="phaselist"></div>
+  </div></section>
+  <section class="band" id="concepts" style="padding-top:0"><div class="wrap">
+    <div class="head"><h2>Concepts</h2><input class="search" id="cq" type="search" placeholder="Search concepts or files" aria-label="Search concepts"></div>
+    <p class="meta" id="cmeta"></p>
+    <div class="cgrid" id="clist"></div>
+  </div></section>
+  <section class="band" id="topics" style="padding-top:0"><div class="wrap">
+    <div class="head"><h2>Topics by phase</h2><p>A topic is ticked when you can explain it in your own words and, for I CODE topics, you wrote the code for it yourself.</p></div>
+    <div class="tgrid" id="tgrid"></div>
+  </div></section>
+  <section class="band" id="diary" style="padding-top:0"><div class="wrap">
+    <div class="head"><h2>Diary</h2><p>What happened on each day, newest first, from the progress log and the repo's history.</p></div>
+    <div class="diary" id="dlist"></div>
+  </div></section>
+  <footer class="band" style="padding-top:0"><div class="wrap">
+    <p id="srcline"></p>
+    <p>To refresh this page, ask Claude in the AIWebLeadManager project to update the progress page.</p>
+  </div></footer>
+</main>
+<script id="data" type="application/json">__DATA__</script>
+<script>
+{
+const D = JSON.parse(document.getElementById('data').textContent);
+const esc = s => String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const md = s => esc(s).replace(/`([^`]+)`/g, '<code>$1</code>').replace(/\*\*([^*]+)\*\*/g, '<b>$1</b>');
+const modeCls = m => ({'I CODE':'m-icode','CLAUDE CODES':'m-ccode','REVIEW ONLY':'m-review'}[m] || 'm-old');
+const fmtDate = (iso, long) => { const d = new Date(iso + 'T12:00:00'); return d.toLocaleDateString('en-GB', long ? {weekday:'long', day:'numeric', month:'long'} : {day:'numeric', month:'short'}); };
+const wday = iso => new Date(iso + 'T12:00:00').toLocaleDateString('en-GB', {weekday:'long'});
+const byN = Object.fromEntries(D.concepts.map(c => [c.n, c]));
+const cur = D.phases[D.current.phase];
+const curLeft = cur.steps.filter(s => !s.done).length;
+const explained = D.concepts.filter(c => c.status !== 'Not yet').length;
+const topicsAll = Object.values(D.topics).flat();
+const topicsDone = topicsAll.filter(t => t.done).length;
+
+// header
+document.getElementById('title').textContent = `Phase ${cur.n} is ${curLeft} step${curLeft === 1 ? '' : 's'} from done`;
+const finished = D.today.status === 'finished' || D.today.status === 'none';
+const prevDone = D.current.phase > 0 && D.phases[D.current.phase - 1].steps.filter(s => s.num !== 'W').every(s => s.done);
+const curStep = cur.steps.find(s => s.num === D.current.step);
+const nextUp = finished || !D.today.steps.length
+  ? `step ${D.current.step}${curStep && curStep.mode ? ' (' + curStep.mode + ')' : ''}`
+  : D.today.steps.map(s => s.name === 'walkthrough' ? 'the services/ai walkthrough' : 'step ' + s.name).join(' and ');
+const justStarted = prevDone && curLeft === cur.steps.filter(s => s.num !== 'W').length;
+document.getElementById('lede').textContent = `${justStarted ? `Phase ${cur.n - 1} is done. ` : ''}${D.stepsDone} of ${D.stepsTotal} Roadmap steps are done. Next up: ${nextUp}.`;
+const figs = [
+  [D.stepsDone, D.stepsTotal, 'Roadmap steps done'],
+  [explained, D.concepts.length, 'concepts explained'],
+  [topicsDone, topicsAll.length, 'topics ticked'],
+  [D.reviewOpen, null, 'review questions open'],
+];
+document.getElementById('figs').innerHTML = figs.map(([a, b, l]) => `<div><div class="fig-n">${esc(a)}${b !== null ? `<small> / ${esc(b)}</small>` : ''}</div><div class="fig-l">${esc(l)}</div></div>`).join('');
+
+// route map
+const svg = document.getElementById('routesvg'), box = document.getElementById('route');
+const frac = p => { const c = p.steps.filter(s => s.num !== 'W'); return c.length ? c.filter(s => s.done).length / c.length : 0; };
+const MS = [[1, 5, 'Interview core'], [6, 11, 'Full product'], [12, 12, 'FDE proof']];
+const draw = () => {
+  const W = box.clientWidth, n = D.phases.length, ci = D.current.phase;
+  const vertical = W < 600;
+  box.style.height = vertical ? (n * 46 + 10) + 'px' : '200px';
+  const H = box.clientHeight;
+  let out = '';
+  const pts = D.phases.map((p, i) => vertical ? [26, 22 + i * 46] : [34 + i * (W - 68) / (n - 1), H * 0.4]);
+  const [x0, y0] = pts[0], [xe, ye] = pts[n - 1], [xc, yc] = pts[ci];
+  out += `<line x1="${x0}" y1="${y0}" x2="${xe}" y2="${ye}" stroke="var(--bandink)" stroke-opacity=".35" stroke-width="3" stroke-dasharray="2 7" stroke-linecap="round"/>`;
+  const len = Math.hypot(xc - x0, yc - y0);
+  out += `<line class="trk" style="--len:${len}" x1="${x0}" y1="${y0}" x2="${xc}" y2="${yc}" stroke="var(--bandink)" stroke-width="8" stroke-linecap="round"/>`;
+  const alt = !vertical && (W - 68) / (n - 1) < 92;
+  const r = vertical ? 12 : (W < 800 ? 11 : 14);
+  D.phases.forEach((p, i) => {
+    const [x, y] = pts[i], f = frac(p), done = f === 1, now = i === ci;
+    const C = 2 * Math.PI * (r + 5);
+    out += `<circle cx="${x}" cy="${y}" r="${r}" fill="${done ? 'var(--bandink)' : 'var(--band)'}" stroke="var(--bandink)" stroke-width="3"/>`;
+    if (f > 0 && !done) out += `<circle cx="${x}" cy="${y}" r="${r + 5}" fill="none" stroke="var(--acc)" stroke-width="4" stroke-dasharray="${C * f} ${C}" transform="rotate(-90 ${x} ${y})" stroke-linecap="round"/>`;
+    out += `<text x="${x}" y="${y + 4.5}" text-anchor="middle" font-size="12" font-weight="700" fill="${done ? 'var(--band)' : 'var(--bandink)'}" style="stroke:none">${i}</text>`;
+    const label = esc(p.short);
+    if (vertical) {
+      out += `<text x="${x + 30}" y="${y + 5}" font-size="15" font-weight="${now ? 700 : 500}" fill="var(--bandink)">${label}</text>`;
+      if (now) out += `<text x="${x + 30 + p.short.length * 9 + 14}" y="${y + 5}" font-size="14" font-weight="700" fill="var(--bandink)">← you are here</text>`;
+    } else {
+      const below = !alt || i % 2 === 0;
+      const ly = below ? y + r + 24 : y - r - 14;
+      out += `<text x="${x}" y="${ly}" text-anchor="middle" font-size="14" font-weight="${now ? 700 : 500}" fill="var(--bandink)">${label}</text>`;
+      if (now) {
+        const ty = below ? y - r - 34 : y + r + 18;
+        out += `<g transform="translate(${x} ${ty})"><rect x="-54" y="-14" width="108" height="26" rx="13" fill="var(--acc)"/><text x="0" y="4" text-anchor="middle" font-size="13" font-weight="700" fill="#fff" style="stroke:none">You are here</text></g>`;
+      }
+    }
+  });
+  if (!vertical) {
+    const by = H * 0.4 + r + (alt ? 52 : 50);
+    MS.forEach(([a, b, l]) => {
+      const xa = pts[a][0] - (a === b ? 26 : 10), xb = pts[b][0] + (a === b ? 26 : 10);
+      out += `<path d="M${xa} ${by - 6}V${by}H${xb}V${by - 6}" fill="none" stroke="var(--bandink)" stroke-opacity=".55" stroke-width="1.5"/>`;
+      out += `<text x="${(xa + xb) / 2}" y="${by + 20}" text-anchor="middle" font-size="13" fill="var(--bandink)">${esc(l)}</text>`;
+    });
+  }
+  svg.innerHTML = out;
+};
+const ro = new ResizeObserver(draw); ro.observe(box);
+
+// today
+const T = D.today;
+const tc = T.concepts.map(n => byN[n]).filter(Boolean);
+if (T.status === 'finished') {
+  document.getElementById('todayh').textContent = 'Last session';
+  document.getElementById('todayp').innerHTML = 'Finished and logged. The next plan appears here once its pull request is merged and the next scheduled run prepares it.';
+}
+document.getElementById('todaybox').innerHTML = `
+  <div class="panel">
+    <div class="row"><span class="date">${esc(fmtDate(T.date, true))}</span><span class="chip ${T.status === 'finished' ? 's-five' : 'm-icode'}">Status: ${esc(T.status)}</span></div>
+    <p style="margin-top:10px">${md(T.goal)}</p>
+    <ul class="steps-today">${T.steps.map(s => `<li><b>${s.name === 'walkthrough' ? 'Walkthrough of <code>services/ai</code>' : 'Step ' + esc(s.name)}</b><span class="chip ${modeCls(s.mode)}">${esc(s.mode)}</span></li>`).join('')}</ul>
+    <div class="blocks">${T.blocks.map(b => `<div class="blk"><span>${esc(b.n)}</span><span>${md(b.what)}</span><em>${esc(b.time)}</em></div>`).join('')}</div>
+  </div>
+  <div class="panel">
+    <h3>${T.status === 'finished' ? 'Concepts learned in this session' : 'New concepts today'}</h3>
+    <p class="meta">Each one is explained in five parts in the session plan.</p>
+    <ul class="tlist">${tc.map(c => `<li><span class="tn">#${c.n}</span><a href="#c${c.n}">${md(c.name)}</a></li>`).join('')}</ul>
+    ${T.notes ? `<a class="notes" href="${esc(T.notes)}">Read the session notes</a>` : ''}
+    <p class="meta" style="margin-top:14px">Branch: <code>${esc(T.branch)}</code></p>
+  </div>`;
+
+// phases and steps
+let filt = 'all';
+const hide = document.getElementById('hidedone');
+const renderPhases = () => {
+  document.getElementById('phaselist').innerHTML = D.phases.map((p, i) => {
+    const counted = p.steps.filter(s => s.num !== 'W'), dn = counted.filter(s => s.done).length;
+    const done = dn === counted.length, now = i === D.current.phase;
+    const modes = ['I CODE', 'CLAUDE CODES', 'REVIEW ONLY'].map(m => [m, p.steps.filter(s => s.mode === m).length]).filter(x => x[1]);
+    const shown = p.steps.filter(s => (filt === 'all' || s.mode === filt) && !(hide.checked && s.done));
+    const open = now || i === D.current.phase + 1;
+    return `<details class="ph" ${open ? 'open' : ''}>
+      <summary><span class="pn ${done ? 'done' : now ? 'now' : ''}">${i}</span>
+        <span class="pt"><b>${esc(p.name)}</b><small>${modes.length ? modes.map(([m, c]) => `${c} ${esc(m)}`).join(', ') : (done ? 'All done' : '')}</small></span>
+        <span class="bar ${now ? 'now' : ''}"><i style="width:${(dn / counted.length * 100).toFixed(1)}%"></i></span>
+        <span class="pc">${dn} of ${counted.length}</span></summary>
+      <div class="pbody">
+        ${p.goal ? `<p class="meta"><b>Goal:</b> ${md(p.goal)}</p>` : ''}
+        ${p.learn ? `<p class="meta"><b>Learn first:</b> ${md(p.learn)}</p>` : ''}
+        ${shown.length ? `<ul class="sl">${shown.map(s => `<li class="${s.done ? 'd' : ''} ${s.num === D.current.step ? 'now' : ''}" id="s${esc(s.num)}">
+            <span class="ck" aria-label="${s.done ? 'done' : 'to do'}"></span><span class="sn">${s.num === 'W' ? '–' : esc(s.num)}</span>
+            <span>${md(s.text)}</span>${s.mode ? `<span class="chip ${modeCls(s.mode)}">${esc(s.mode)}</span>` : s.tag ? `<span class="chip m-old">${esc(s.tag)}</span>` : '<span></span>'}</li>`).join('')}</ul>` : '<p class="empty">No steps match this filter.</p>'}
+      </div></details>`;
+  }).join('');
+};
+document.getElementById('ptools').addEventListener('click', e => {
+  const b = e.target.closest('button'); if (!b) return;
+  filt = b.dataset.f;
+  document.querySelectorAll('#ptools button').forEach(x => x.setAttribute('aria-pressed', String(x === b)));
+  renderPhases();
+});
+hide.addEventListener('change', renderPhases);
+renderPhases();
+
+// concepts
+const statusChip = s => s.startsWith('5-part') ? ['s-five', 'Five-part ' + s.replace(/^5-part,?\s*/, '')] : s.startsWith('Old format') ? ['s-old', 'Explained, ' + s.toLowerCase()] : ['s-not', 'Not yet'];
+document.getElementById('cmeta').textContent = `${explained} of ${D.concepts.length} explained so far. "Old format" means explained before the five-part rule; ask for "redo concept N" to get the five-part version.`;
+const cq = document.getElementById('cq');
+const renderConcepts = () => {
+  const q = cq.value.trim().toLowerCase();
+  const groups = [...new Set(D.concepts.map(c => c.group))];
+  const html = groups.map(g => {
+    const rows = D.concepts.filter(c => c.group === g && (!q || (c.name + ' ' + c.where + ' ' + c.n).toLowerCase().includes(q)));
+    if (!rows.length) return '';
+    return `<div class="cg"><h3>${esc(g)}</h3>${rows.map(c => { const [cls, lab] = statusChip(c.status); const td = T.concepts.includes(c.n);
+      return `<div class="crow" id="c${c.n}"><span class="cn">${c.n}</span><span>${md(c.name)}</span>
+        <span class="cs">${td ? `<span class="chip s-today">${T.status === 'finished' ? 'Last session' : 'Today'}</span>` : ''}<span class="chip ${cls}">${esc(lab)}</span></span>
+        <span class="cw">First met in ${esc(c.first)}. ${md(c.where)}</span></div>`; }).join('')}</div>`;
+  }).join('');
+  document.getElementById('clist').innerHTML = html || '<p class="empty">No concept matches that search.</p>';
+};
+cq.addEventListener('input', renderConcepts);
+renderConcepts();
+
+// topics
+document.getElementById('tgrid').innerHTML = Object.entries(D.topics).map(([ph, list]) => {
+  const p = D.phases[+ph], dn = list.filter(t => t.done).length;
+  return `<div class="tcard ${+ph === D.current.phase ? 'now' : ''}"><h3>Phase ${esc(ph)}: ${esc(p ? p.short : '')}</h3><p class="tc">${dn} of ${list.length} ticked</p>
+    <ul>${list.map(t => `<li class="${t.done ? 'd' : ''}"><span class="ck"></span><span>${md(t.text)}</span></li>`).join('')}</ul></div>`;
+}).join('');
+
+// diary
+const days = {};
+D.diary.forEach(e => (days[e.date] = days[e.date] || []).push(e));
+document.getElementById('dlist').innerHTML = Object.keys(days).sort().reverse().map(d => `<div class="day">
+  <div class="dd">${esc(fmtDate(d))}<small>${esc(wday(d))}</small></div>
+  <div>${days[d].map(e => `<div class="ent"><b>${md(e.title)}</b>${e.note ? ` <span class="nt">${md(e.note)}</span>` : ''}
+    ${e.points.length ? (e.new ? `<ul>${e.points.map(x => `<li>${md(x)}</li>`).join('')}</ul>` : `<ol>${e.points.map(x => `<li>${md(x)}</li>`).join('')}</ol>`) : ''}
+    ${e.src !== 'Progress-Log' ? `<div class="src">From the ${esc(e.src)}</div>` : ''}</div>`).join('')}</div></div>`).join('');
+
+document.getElementById('srcline').textContent = `Built on ${fmtDate(D.updated, true)} from docs/Roadmap.md, docs/Learning-Path.md, docs/Progress-Log.md and docs/Session-Plan.md on ${D.branch}.`;
+}
+</script>
+</body>
+</html>
