@@ -18,6 +18,9 @@ Details the guide uses. Claude Code: follow these, or say so before changing one
 - 2.9: his queries go in `docs/sql/2.9-practice.sql`.
 
 
+## Mode change: 2.2 switched to CLAUDE CODES
+On 5 Dec, after the first review, Avi switched 2.2 from I CODE to CLAUDE CODES. Avi wrote the three tables (commit 587ee6b, all 8 checks passed). Claude wrote the review fixes: the four indexes, the `summary_through` reference, `cost_usd numeric(14, 10)`, identity ids, the `task` and `model` rules and the comments. The Progress-Log entry should record that split.
+
 ## 1. Goal
 Get PostgreSQL running in Docker on your PC, then write the first migration: the three chat tables from the design doc.
 
