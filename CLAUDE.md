@@ -30,7 +30,7 @@ AI Web Lead Manager: a lead qualification SaaS. A chatbot on a website talks to 
 
 ## Current state
 
-Phase 1 is done (2026-12-02); Phase 2 (saved conversations) is designed in `docs/Phase-2-Design.md`. PostgreSQL 18 runs in Docker (`docker-compose.yml`, step 2.1); no app uses it until 2.3 and 2.4. SQL migrations go in `apps/api/migrations/` (numbered files, no BEGIN/COMMIT inside); until 2.3 adds `npm run migrate`, they are checked with the psql scripts in `apps/api/tests/sql/`. `services/ai` has a FastAPI skeleton. `apps/api` has an Express 5 + TypeScript scaffold that proxies `/api/chat` to the AI service. `apps/web` has a React 19 + Vite + TypeScript chat page; in dev, Vite proxies `/api` to `apps/api` (target `VITE_API_URL`, default `http://localhost:4000`), so no CORS is needed. When a service gets new tooling (`package.json`, `pyproject.toml`, etc.), add its real commands to this file, including how to run a single test.
+Phase 1 is done (2026-12-02); Phase 2 (saved conversations) is designed in `docs/Phase-2-Design.md`. PostgreSQL 18 runs in Docker (`docker-compose.yml`, step 2.1). `apps/api` connects through `DATABASE_URL` (`src/db/pool.ts`, step 2.3); routes start saving data in 2.4. SQL migrations go in `apps/api/migrations/` (numbered `NNN_name.sql`, no BEGIN/COMMIT inside, never edited after they ran); `npm run migrate` runs them (`src/db/migrations.ts`, our own runner, recorded in `schema_migrations`), and the API refuses to start while one is pending (D11). `services/ai` has a FastAPI skeleton. `apps/api` has an Express 5 + TypeScript scaffold that proxies `/api/chat` to the AI service. `apps/web` has a React 19 + Vite + TypeScript chat page; in dev, Vite proxies `/api` to `apps/api` (target `VITE_API_URL`, default `http://localhost:4000`), so no CORS is needed. When a service gets new tooling (`package.json`, `pyproject.toml`, etc.), add its real commands to this file, including how to run a single test.
 
 A copy of the roadmap is in `docs/Roadmap.md`; the decision log (Decisions.md) lives only in the Claude project. `docs/` is also for architecture notes, API contracts and decision records as they're written.
 
@@ -89,14 +89,16 @@ The first runs the dev server, the second runs all tests, the third runs a singl
 API (run from `apps\api`; first time: `npm install`):
 
 ```cmd
+npm run migrate
 npm run dev
 npm test
 npx vitest run tests/chat.test.ts -t "returns 504"
+npx vitest run tests/db/migrations.test.ts
 npm run typecheck
 npm run build
 ```
 
-`npm run dev` watches and reloads `src/server.ts` on port 4000. `npm test` runs all tests (Vitest + supertest, with a fake `fetch` so no AI service is needed). The third command runs a single test by name. `npm run build` compiles to `dist/` and `npm start` runs it.
+`npm run migrate` runs pending migrations on `DATABASE_URL`. `npm run dev` watches and reloads `src/server.ts` on port 4000; it stops at startup if the database is unreachable or a migration is pending. `npm test` runs all tests (Vitest + supertest, with a fake `fetch` so no AI service is needed); the tests in `tests/db/` need PostgreSQL running and each file works in its own throwaway database `leadmanager_test_<name>` (set `TEST_DATABASE_URL` to use another server). Run Vitest from PowerShell or cmd: from Git Bash on `/e/...` it can see the drive as both `e:` and `E:` and fail with "Vitest failed to find the runner". The third command runs a single test by name. `npm run build` compiles to `dist/` and `npm start` runs it.
 
 Web (run from `apps\web`; first time: `npm install`):
 
@@ -120,9 +122,9 @@ docker compose exec postgres psql -U leadmanager -d leadmanager -f /checks/001_c
 docker compose down
 ```
 
-`up -d` starts PostgreSQL 18 in the background on `127.0.0.1:5432`; `ps` should show it `(healthy)`. The third opens a SQL prompt. The fourth checks migration 001 (step 2.2): it runs the migration in a transaction, tests it, and rolls back. `apps/api/migrations` and `apps/api/tests/sql` are mounted read-only in the container as `/migrations` and `/checks`. `down` stops it and keeps the data; `down -v` also deletes the data.
+`up -d` starts PostgreSQL 18 in the background on `127.0.0.1:5432`; `ps` should show it `(healthy)`. The third opens a SQL prompt. The fourth checks migration 001 (step 2.2): it runs the migration in a transaction, tests it, and rolls back. It needs a database where 001 hasn't run yet, so after `npm run migrate` it stops with `FAIL 0`; reset first with `down -v` and `up -d`. `apps/api/migrations` and `apps/api/tests/sql` are mounted read-only in the container as `/migrations` and `/checks`. `down` stops it and keeps the data; `down -v` also deletes the data.
 
-CI (`.github/workflows/ci.yml`) runs on every push, one job per service: `services/ai` runs `ruff check .` and `pytest`; `apps/api` runs `npm ci`, `npm run typecheck` and `npm test`; `apps/web` runs the same plus `npm run build`. It needs no secrets. Results are in the repo's Actions tab.
+CI (`.github/workflows/ci.yml`) runs on every push, one job per service: `services/ai` runs `ruff check .` and `pytest`; `apps/api` starts a PostgreSQL 18 service container, then runs `npm ci`, `npm run typecheck`, `npm run migrate` and `npm test`; `apps/web` runs the same plus `npm run build`. It needs no secrets (the CI database password is a throwaway, like D8). Results are in the repo's Actions tab.
 
 ## Conventions
 

@@ -1,8 +1,11 @@
 import express, { type Request, type Response } from "express";
 import type { Config } from "./config.js";
+import type { Pool } from "./db/pool.js";
 
 export interface AppDeps {
   config: Config;
+  // The connection pool (2.3). Routes start using it in 2.4; tests can leave it out.
+  db?: Pool;
   // Injected so tests can fake the AI service without a network.
   fetch?: typeof fetch;
 }

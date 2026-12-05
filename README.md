@@ -80,12 +80,18 @@ It's up when you see `Uvicorn running on http://127.0.0.1:8000`. Check: http://l
 
 **Terminal 2: API**
 
+The API needs the database (Phase 2). Start Docker Desktop, then once per pull, run any new migrations:
+
 ```powershell
+docker compose up -d
 cd apps\api
+npm run migrate
 npm run dev
 ```
 
-It's up when you see `API listening on http://localhost:4000 (AI service: http://localhost:8000)`. Check: http://localhost:4000/api/health shows `{"status":"ok"}`.
+`npm run migrate` prints `Ran 001_...` for each new migration, or `Nothing to run`. The API never migrates by itself: if a migration hasn't run, it stops and tells you to run this.
+
+It's up when you see `API listening on http://localhost:4000 (AI service: http://localhost:8000, database ready)`. Check: http://localhost:4000/api/health shows `{"status":"ok"}`.
 
 **Terminal 3: Web**
 
@@ -106,7 +112,7 @@ Terminal 1 logs one line per call with the model, tokens, cost and latency.
 
 ## Run the tests
 
-None of the tests call Claude or need the other services running.
+None of the tests call Claude or need the other services running. The `apps/api` database tests (`tests/db/`) need PostgreSQL up (`docker compose up -d`); they work in their own throwaway databases and never touch your data.
 
 ```powershell
 cd services\ai; .venv\Scripts\Activate.ps1; pytest; cd ..\..
@@ -135,9 +141,22 @@ docker compose exec postgres psql -U leadmanager -d leadmanager
 | `docker compose up -d` | Starts it again with the same data. |
 | `docker compose down -v` | Stops it **and deletes all its data** (a full reset). |
 
-The database user and password are in `docker-compose.yml`. They are for your PC only: the port listens on `127.0.0.1`, so nothing else on your network can reach it. The apps start using the database in steps 2.3 and 2.4.
+The database user and password are in `docker-compose.yml`. They are for your PC only: the port listens on `127.0.0.1`, so nothing else on your network can reach it. The API finds it through `DATABASE_URL` in `apps\api\.env` (copy the line from `.env.example`).
+
+**Migrations** are numbered SQL files in `apps/api/migrations/`. `npm run migrate` (in `apps\api`) runs the new ones, each in its own transaction, and records them in the table `schema_migrations`. Never edit a migration after it has run: put the change in a new file (`002_...`). Before it's merged, you can instead reset your local database with `docker compose down -v`.
 
 ## Troubleshooting
+
+Database (Phase 2):
+
+| What you see | Why | Fix |
+|---|---|---|
+| API: `Cannot reach PostgreSQL at localhost:5432` | Docker Desktop or the database isn't running. | Start Docker Desktop, then `docker compose up -d` from the repo root. |
+| API: `The database is missing 1 migration(s)` | You pulled a new migration. | `npm run migrate` in `apps\api`, then start the API again. |
+| API: `DATABASE_URL is not set` | Your `apps\api\.env` is older than step 2.3. | Copy the `DATABASE_URL` line from `apps\api\.env.example`. |
+| migrate: `001_... changed after it ran` | A migration was edited after it ran on this database. | Undo the edit and put the change in a new file. If it isn't merged yet: `docker compose down -v`, `docker compose up -d`, `npm run migrate`. |
+
+Phase 1:
 
 | What you see | Cause | Fix |
 |---|---|---|

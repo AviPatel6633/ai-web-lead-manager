@@ -7,6 +7,7 @@ const config: Config = {
   port: 0,
   aiServiceUrl: "http://ai.test",
   aiServiceTimeoutMs: 1_000,
+  databaseUrl: "postgres://unused@localhost/unused",
 };
 
 const messages = [{ role: "user", content: "Hi, I need a website" }];

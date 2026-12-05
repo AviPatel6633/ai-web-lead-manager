@@ -27,7 +27,7 @@ services:
       # so the volume goes one level up, at /var/lib/postgresql (older guides say .../data).
       - pgdata:/var/lib/postgresql
       # Read-only views of our SQL files, so psql inside the container can run them
-      # (step 2.2) until `npm run migrate` arrives in step 2.3.
+      # (the step 2.2 check). Migrations themselves run with `npm run migrate` (2.3).
       - ./apps/api/migrations:/migrations:ro
       - ./apps/api/tests/sql:/checks:ro
     healthcheck:
