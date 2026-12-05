@@ -26,6 +26,7 @@ Request flow: `web (5173) → api (4000) → ai (8000) → Claude`. Only `servic
 - Windows with PowerShell (the commands below are PowerShell)
 - Git, Node.js 24 LTS, Python 3.14 (3.11 also works)
 - A Claude API key from the [Claude Console](https://console.anthropic.com/)
+- From Phase 2: [Docker Desktop](https://docs.docker.com/desktop/setup/install/windows-install/) (WSL 2 backend), which runs PostgreSQL
 
 ## One-time setup
 
@@ -113,6 +114,29 @@ cd apps\api; npm test; cd ..\..
 cd apps\web; npm test; cd ..\..
 ```
 
+## Database (Phase 2)
+
+PostgreSQL 18 runs in Docker; the three apps still run as above. Start Docker Desktop first, then from the repo root:
+
+```powershell
+docker compose up -d
+docker compose ps
+```
+
+It's ready when `docker compose ps` shows the `postgres` service as `Up ... (healthy)`. To open a SQL prompt inside it (`\q` quits):
+
+```powershell
+docker compose exec postgres psql -U leadmanager -d leadmanager
+```
+
+| Command | What it does |
+|---|---|
+| `docker compose down` | Stops it. The data stays in the `pgdata` volume. |
+| `docker compose up -d` | Starts it again with the same data. |
+| `docker compose down -v` | Stops it **and deletes all its data** (a full reset). |
+
+The database user and password are in `docker-compose.yml`. They are for your PC only: the port listens on `127.0.0.1`, so nothing else on your network can reach it. The apps start using the database in steps 2.3 and 2.4.
+
 ## Troubleshooting
 
 | What you see | Cause | Fix |
@@ -123,5 +147,7 @@ cd apps\web; npm test; cd ..\..
 | `uvicorn` not found, or `No module named 'app'` | Wrong folder or wrong virtualenv. | `cd services\ai` and activate **its** `.venv`. `(Get-Command python).Source` should end in `services\ai\.venv\Scripts\python.exe`. |
 | API exits with `AI_SERVICE_URL must be a full URL` | `AI_SERVICE_URL` in `apps\api\.env` has no `http://`. | Use `AI_SERVICE_URL=http://localhost:8000`. |
 | Port already in use | Another program, or an old copy of the service, holds 8000, 4000 or 5173. | Close the old terminal, or change the port: uvicorn `--port` + `AI_SERVICE_URL` in `apps\api\.env`, or `API_PORT` + `VITE_API_URL` in `apps\web\.env`. |
+| `docker compose`: `error during connect` or `dockerDesktopLinuxEngine: The system cannot find the file specified` | Docker Desktop isn't running. | Start Docker Desktop, wait until it says the engine is running, then run the command again. |
+| `docker compose up`: `ports are not available` or `port is already allocated` for 5432 | Another PostgreSQL already uses port 5432, often one installed directly on Windows. | Stop that PostgreSQL (Windows Services), or change the left-hand port in `docker-compose.yml` to `127.0.0.1:5433:5432`. |
 
 More commands (single tests, typecheck, build) are in [CLAUDE.md](CLAUDE.md). The build plan is in [docs/Roadmap.md](docs/Roadmap.md).

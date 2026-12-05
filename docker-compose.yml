@@ -1,0 +1,42 @@
+# Local PostgreSQL for development (Roadmap step 2.1, design D8 and D9).
+# Only the database runs in Docker in Phase 2. The three apps still run as in Phase 1.
+#
+#   docker compose up -d      start it in the background
+#   docker compose ps         is it running, and is it "healthy"?
+#   docker compose down       stop it; the data stays in the pgdata volume
+#   docker compose down -v    stop it AND delete the data (a full reset)
+#
+# The user and password below are for this PC only (D8): the port is bound to
+# 127.0.0.1, so nothing else on your network can reach it, and it holds test data.
+
+services:
+  postgres:
+    # Major version pinned. `docker compose pull` brings bug-fix releases (18.x), never 19.
+    image: postgres:18
+    environment:
+      # Read by the image only when it creates a new, empty database (first start).
+      POSTGRES_USER: leadmanager
+      POSTGRES_PASSWORD: leadmanager_dev
+      POSTGRES_DB: leadmanager
+    ports:
+      # your PC's 127.0.0.1:5432 -> the container's 5432. Without "127.0.0.1:",
+      # Docker would listen on every network interface of your PC.
+      - "127.0.0.1:5432:5432"
+    volumes:
+      # From PostgreSQL 18 the image keeps its data in /var/lib/postgresql/18/docker,
+      # so the volume goes one level up, at /var/lib/postgresql (older guides say .../data).
+      - pgdata:/var/lib/postgresql
+      # Read-only views of our SQL files, so psql inside the container can run them
+      # (step 2.2) until `npm run migrate` arrives in step 2.3.
+      - ./apps/api/migrations:/migrations:ro
+      - ./apps/api/tests/sql:/checks:ro
+    healthcheck:
+      # "healthy" once Postgres accepts connections, not just once the container runs.
+      test: ["CMD-SHELL", "pg_isready -U leadmanager -d leadmanager"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+      start_period: 10s
+
+volumes:
+  pgdata:
