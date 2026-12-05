@@ -37,3 +37,33 @@
 -- It runs this file, checks the result, then rolls everything back, so the database
 -- is unchanged and you can run it again after every edit.
 
+create table conversations (
+    id uuid primary key default gen_random_uuid(),
+    created_at timestamptz not null default now(),
+    updated_at timestamptz not null default now(),
+    summary text not null default '',
+    summary_through bigint null
+);
+
+create table messages (
+    id bigserial primary key,
+    conversation_id uuid not null references conversations(id) on delete cascade,
+    role text not null check (role in ('user','assistant')),
+    content text not null,
+    tokens integer not null check (tokens >= 0),
+    created_at timestamptz not null default now()
+);
+
+create table llm_calls (
+    id  bigserial primary key,
+    conversation_id uuid not null references conversations(id) on delete cascade,
+    message_id bigint null references messages(id) on delete set null,
+    task text not null,
+    model text not null,
+    input_tokens integer not null check (input_tokens >= 0),
+    output_tokens integer not null check (output_tokens >= 0),
+    cost_usd numeric(10,6) not null check (cost_usd >=
+    0),
+    latency_ms integer not null check (latency_ms >= 0),
+    created_at timestamptz not null default now()
+);
