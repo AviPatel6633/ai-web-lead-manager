@@ -1,7 +1,7 @@
 # AIWebLeadManager — Roadmap
 
-**Current phase:** Phase 2 — Conversations persist + dev workflow (Phase 1 done 2026-12-02) · **Next step:** 2.0
-**Last updated:** 2026-12-02
+**Current phase:** Phase 2 — Conversations persist + dev workflow (Phase 1 done 2026-12-02) · **Next step:** 2.1
+**Last updated:** 2026-12-05
 **Repo:** github.com/AviPatel6633/ai-web-lead-manager (private) · local: `E:\projects\ai-web-lead-manager`
 **Where this file lives:** `docs/Roadmap.md` in the repo (for Claude Code) and `claude/Roadmap.md` in the Claude Project (for chats). Keep both copies the same (Decision #22). Always say where we are with these step numbers (e.g. "Phase 1, step 1.9").
 **Working style:** learning mode v4, three modes (Decision #34, from 2026-12-01). Every remaining step has one mode, and Claude names it at the start of the step: **I CODE** (I write it from hints, never the answer) · **CLAUDE CODES** (Claude writes it, explains it properly and lists the files changed) · **REVIEW ONLY** (Claude writes it; I review a short summary and the diff). Every new concept gets a five-part explanation in every mode, tracked in the concept list (Decision #36). Criteria, examples and the concept list are in Learning-Path.md. Future steps may be prepared ahead only when everything they need is done (Decision #37, see Preparing work ahead)
@@ -71,7 +71,7 @@ Learn first: how LLM APIs work · tokens and pricing · prompt basics · keys se
 Goal: chats are saved, the model remembers earlier messages, tests run on every push.
 Learn first: context windows and memory · relational modeling + SQL · Docker basics · CI basics
 
-- [ ] 2.0 **I CODE** Design doc: schema, history strategy, Docker setup
+- [x] 2.0 **CLAUDE CODES** (was I CODE; I changed the mode on 2026-12-05 to save time) Design doc: schema, history strategy, Docker setup (`docs/Phase-2-Design.md`, 8107b2b on `session/2026-12-03`, built from my draft 1; Gen AI decisions G1–G4 OK'd 2026-12-05)
 - [ ] 2.1 **REVIEW ONLY** Docker Desktop + `docker-compose` running PostgreSQL locally
 - [ ] 2.2 **I CODE** Schema for conversations + messages (role, content, tokens, cost, timestamps), room for tenant ids; migrations
 - [ ] 2.3 **CLAUDE CODES** Database access layer in Node (decision recorded)
@@ -79,7 +79,7 @@ Learn first: context windows and memory · relational modeling + SQL · Docker b
 - [ ] 2.5 **I CODE** Token-based history truncation (keep the newest turns that fit a budget)
 - [ ] 2.6 **I CODE** Rolling summarization of long chats (summary + recent turns)
 - [ ] 2.7 **REVIEW ONLY** Conversation list and resume in the page
-- [ ] 2.8 **REVIEW ONLY** GitHub Actions CI: pytest + lint on every push
+- [x] 2.8 **REVIEW ONLY** GitHub Actions CI: pytest + lint on every push (`.github/workflows/ci.yml`: ruff + pytest, typecheck + Vitest for both Node apps, web build; 539fa1a on `session/2026-12-03`, green on every push; approved 2026-12-05)
 - [ ] 2.9 **I CODE** SQL practice: cost per conversation, average turns, longest chats
 - [ ] 2.10 **I CODE** Phase 2 demo recording
 
@@ -256,7 +256,7 @@ Learn first: discovery calls · scoping and success metrics · stakeholder updat
 ### Phase 2
 | Step | Mode | Needs | Note |
 |---|---|---|---|
-| 2.0 | I CODE | — |  |
+| 2.0 | CLAUDE CODES | — | done 2026-12-05 (was I CODE) |
 | 2.1 | REVIEW ONLY | 2.0 | the design doc settles the Docker setup |
 | 2.2 | I CODE | 2.0, 2.1 |  |
 | 2.3 | CLAUDE CODES | 2.2 |  |
@@ -264,7 +264,7 @@ Learn first: discovery calls · scoping and success metrics · stakeholder updat
 | 2.5 | I CODE | 2.0, 2.4 | needs the per-message token counts saved in 2.4 |
 | 2.6 | I CODE | 2.5 |  |
 | 2.7 | REVIEW ONLY | 2.4 |  |
-| 2.8 | REVIEW ONLY | — |  |
+| 2.8 | REVIEW ONLY | — | done 2026-12-05 |
 | 2.9 | I CODE | 2.4 |  |
 | 2.10 | I CODE | all of Phase 2 |  |
 

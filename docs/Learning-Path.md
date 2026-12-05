@@ -3,7 +3,7 @@
 **Goal (updated 2026-11-12):** move from web developer (3 yrs) to AI Engineer / FDE and be **industry ready** from this one project. The project must be finished and explainable before I start applying after April 2027, so speed now matters as much as depth. Depth goes where interviews look: the core Gen AI path.
 **Learning mode v4 started:** Tuesday 2026-12-01 (three modes, Decision #34: I CODE, CLAUDE CODES, REVIEW ONLY; replaces the v3 tiers from 2026-11-12).
 **Time budget:** about 8 hours a week.
-**Last updated:** 2026-12-03 (daily session files in `docs/sessions/`; walkthrough done 2026-12-02: 10 concepts in five parts; Phase 1 done)
+**Last updated:** 2026-12-05 (session 3 Dec finished: 2.0 and 2.8 done, concepts #35–#43 added and #28 in five parts; scheduled runs always show the notes doc)
 **Where this file lives:** `docs/Learning-Path.md` in the repo (for Claude Code) and `claude/Learning-Path.md` in the Claude Project (for chats). Keep both copies the same (Decision #22). The build plan is copied the same way: `docs/Roadmap.md` in the repo and Roadmap.md in the Claude Project. Phase and step numbers in this file follow that Roadmap (phases 0–12, steps like 1.9). The progress log (`docs/Progress-Log.md`) and the current session plan (`docs/Session-Plan.md`) live only in the repo, because the scheduled runs read them there.
 **Scope (Decision #16):** every industry topic is built inside AIWebLeadManager (Roadmap.md Phases 0–12). The RAG and agent side demos are now project modules (Phase 5 knowledge base, Phase 9 sales agent). No separate side-demo repos.
 **Review scheduling:** one weekly review of about 20 minutes.
@@ -155,7 +155,7 @@ The plan, in this order:
 5. **Definition of done**: the checks that prove the session is finished, such as tests passing, what I should see when I run it, and the step ticked.
 6. **Time estimate**: per block and in total. With hours given, the plan fits them; without, it comes in blocks of about an hour. If a step is too big for one session, Claude splits it so the session still ends at something working and testable, and says what moves to the next session.
 
-**Readable notes (2026-12-02):** every plan is also published as a doc I can read like notes, titled "Session <d Mon YYYY>: <the steps in a few words>", in the "Sessions" folder inside "AI Learning" on the Artifacts page. Its link goes on a `Notes:` line under `Status:` in `docs/Session-Plan.md`. It holds the goal, a table of the blocks, a drawing of the flow where there is one, the concept reminders, each new concept in five parts, and my tasks and the definition of done as tick-boxes. When the session is finished and merged, the next scheduled run adds a "How it went" section from its Progress-Log entry. Claude Code can't make these docs, so a plan made there gets only the `.md` file.
+**Readable notes (2026-12-02):** every plan is also published as a doc I can read like notes, titled "Session <d Mon YYYY>: <the steps in a few words>", in the "Sessions" folder inside "AI Learning" on the Artifacts page. Its link goes on a `Notes:` line under `Status:` in `docs/Session-Plan.md`. It holds the goal, a table of the blocks, a drawing of the flow where there is one, the concept reminders, each new concept in five parts, and my tasks and the definition of done as tick-boxes. When the session is finished and merged, the next scheduled run adds a "How it went" section from its Progress-Log entry. Claude Code can't make these docs, so a plan made there gets only the `.md` file. From 2026-12-05 every scheduled run shows the notes doc as a card: a new plan gets a new doc, and a re-sent plan opens its existing doc, which the run creates first if the plan has none (for example one made in Claude Code).
 
 ## Scheduled sessions (Decision #39)
 Two scheduled tasks run "prepare session" on their own, so a plan is waiting when I sit down: Monday to Friday before 8:00 AM and Saturday and Sunday before 2:00 AM (Asia/Kolkata). They run in the cloud on the GitHub repo, so my PC can be off.
@@ -346,13 +346,22 @@ Every concept met in the project, so nothing is missed or explained twice. Claud
 | 25 | Logging: `%s` placeholders, log levels, log before anything that can raise | 1.8 | `services/ai/app/llm.py` | Old format (1.8) |
 | 26 | Testing with a fake LLM and pytest fixtures | 1.5 | `services/ai/tests/test_chat.py` `FakeLLM`, `use_llm` | 5-part (2026-12-02, walkthrough) |
 | 27 | `monkeypatch` and `caplog` in tests | 1.9 | `services/ai/tests/test_chat.py` `fake_models`; `test_retry.py` `sleeps` | Old format (1.9) |
-| 28 | The API proxy: the browser never talks to the AI service or the LLM | 1.11 | `apps/api/src/app.ts` `createApp()` | Not yet |
+| 28 | The API proxy: the browser never talks to the AI service or the LLM | 1.11 | `apps/api/src/app.ts` `createApp()` | 5-part (2026-12-03, before 2.0) |
 | 29 | Request timeouts with `AbortSignal.timeout` | 1.11 | `apps/api/src/app.ts` `createApp()`; `apps/web/src/api.ts` `sendChat()` | Not yet |
 | 30 | Injecting `fetch` so tests need no network | 1.11 | `apps/api/src/app.ts` `createApp()` | Not yet |
 | 31 | One `.env` per service, config checked at startup | 1.13 | `apps/api/src/config.ts` `loadEnvFile()`, `loadConfig()`; `services/ai/app/config.py` `ENV_FILE` | Not yet |
 | 32 | The Vite dev proxy: one origin, so no CORS in development | 1.12 | `apps/web/vite.config.ts` | Not yet |
 | 33 | `VITE_*` variables end up in the browser bundle | 1.13 | `apps/web/vite.config.ts` | Not yet |
 | 34 | Friendly visitor errors vs the technical detail | 1.14 | `apps/web/src/api.ts` `messageForStatus()`, `ChatError`; `App.tsx` "Still thinking…" | Not yet |
+| 35 | Context window: the most tokens one call can hold | 2.0 | `docs/Phase-2-Design.md` G1; the budget is applied in `services/ai` from 2.5 | 5-part (2026-12-05, 2.0) |
+| 36 | Conversation memory: truncation vs rolling summarization | 2.0 | `docs/Phase-2-Design.md` D7, G2, G3; built in 2.5 and 2.6 | 5-part (2026-12-05, 2.0) |
+| 37 | Relational modeling: tables, primary and foreign keys, one-to-many | 2.0 | `docs/Phase-2-Design.md` D1–D3; the first migration in 2.2 | 5-part (2026-12-05, 2.0) |
+| 38 | Schema migrations | 2.0 | `docs/Phase-2-Design.md` D11; `apps/api/migrations/` from 2.2 | 5-part (2026-12-05, 2.0) |
+| 39 | Docker images and containers | 2.0 | `docs/Phase-2-Design.md` D8; `docker-compose.yml` from 2.1 | 5-part (2026-12-05, 2.0) |
+| 40 | docker-compose and named volumes | 2.0 | `docs/Phase-2-Design.md` D8–D10; `docker-compose.yml` from 2.1 | 5-part (2026-12-05, 2.0) |
+| 41 | CI with a GitHub Actions workflow: events, jobs, runners, steps | 2.8 | `.github/workflows/ci.yml` | 5-part (2026-12-03, 2.8) |
+| 42 | `npm ci`, the lockfile and dependency caching | 2.8 | `.github/workflows/ci.yml` (`npm ci`, `cache:`) | 5-part (2026-12-03, 2.8) |
+| 43 | Linting with ruff | 2.8 | `services/ai/pyproject.toml` `[tool.ruff]`; `ci.yml` `ruff check .` | 5-part (2026-12-03, 2.8) |
 
 ## Review queue (missed check questions → weekly review)
 Claude asks these in the weekly review; mark them done when answered correctly. Answers in brackets are for Claude, so cover them when you review yourself.
@@ -392,6 +401,7 @@ Current level: **L1** · Passes in a row: 0
 | Phase | Rebuild | Bug hunt | Explain-back | Notes |
 |---|---|---|---|---|
 | 1 | not yet | not yet | not yet | Phase 1 done 2026-12-02 (demo recorded); these three are still owed |
+| 2 | not yet | not yet | not yet | Claude wrote the design doc (2.0) at my request on 2026-12-05, so the explain-back covers its decisions D1–D11 and G1–G4 |
 
 ## Progress
 The progress log moved to `docs/Progress-Log.md` in the repo on 2026-12-01, so the scheduled runs can read it.

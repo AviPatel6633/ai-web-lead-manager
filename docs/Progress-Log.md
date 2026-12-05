@@ -52,3 +52,11 @@ A step counts as finished only when its entry marks it "done". Entries before 20
 - **Claude wrote:** `docs/Session-Plan.md` and the readable notes doc only; no code changes
 - **Open doubts:** none left. Asked in the notes doc and answered there: #9 fallback in simple terms (Haiku refusal → no retry → `LLMError` → 502; fallback only for non-Haiku models, so unused today) and #24 what `Depends` and `lru_cache` do
 - **Next step:** 2.0 **I CODE** Phase 2 design doc (schema, history strategy, Docker setup). Still owed for Phase 1: blank-file rebuild, bug hunt, 5-minute explain-back (Per-phase log in Learning-Path)
+
+### 2026-12-03 · session/2026-12-03
+- **Steps done:** 2.0 done (I changed its mode from I CODE to CLAUDE CODES on 2026-12-05, to save time) · 2.8 done. Finished on 2026-12-05.
+- **Concepts learned:** #28 the API proxy (now five-part) · #35 context window · #36 truncation vs rolling summarization · #37 relational modeling · #38 schema migrations · #39 Docker images and containers · #40 docker-compose and named volumes · #41 CI with a GitHub Actions workflow · #42 `npm ci`, the lockfile and caching · #43 linting with ruff
+- **I wrote:** draft 1 of the design doc (goal, flow, stack choices, four risks, tests) in the 3 Dec notes comment thread; OK'd the Gen AI decisions G1–G4 (history budget 4,000 tokens; summarize only when over budget, ≤300 tokens keeping lead facts; Haiku 5.5 writes summaries; token counts exact for replies, characters ÷ 4 for visitor messages); approved the 2.8 CI diff. The ruff `F401` experiment wasn't reported.
+- **Claude wrote:** `docs/Phase-2-Design.md` (from my draft 1, after the mode change), the review of draft 1, `.github/workflows/ci.yml`, ruff in `services/ai/pyproject.toml` and `requirements-dev.txt`, the `CLAUDE.md` commands, the session plan, `docs/sessions/` and the readable notes (with parts 3 and 5 of #35–#40)
+- **Open doubts:** none raised. I didn't write the design decisions myself, so D1–D11 and G1–G4 go into the Phase 2 explain-back.
+- **Next step:** 2.1 **REVIEW ONLY** Docker Desktop + `docker-compose` running PostgreSQL (design D8, D9). Still owed for Phase 1: blank-file rebuild, bug hunt, 5-minute explain-back
