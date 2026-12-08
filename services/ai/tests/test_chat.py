@@ -86,6 +86,7 @@ def test_chat_returns_llm_reply_and_its_usage(use_llm):
     assert response.json() == {
         "reply": "Hello there",
         "usage": [fake_usage("chat").model_dump()],
+        "summary": None,  # a short chat writes no summary (2.6)
     }
     system, messages, task = llm.calls[0]
     assert system == SYSTEM_PROMPT
