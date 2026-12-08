@@ -6,7 +6,7 @@ AI-powered lead qualification SaaS: a website chatbot that talks to visitors, qu
 
 **Phase 1 (local prototype) is done.** You can chat in the browser with an assistant that asks qualifying questions (what you need, budget, timeline, contact details). Replies come from Claude through the three services below. If a service is down or slow, the page shows a friendly message.
 
-**Next (Phase 2):** chats are saved in PostgreSQL so a conversation can be resumed, long chats are trimmed or summarized to fit the model's memory, and tests run on every push.
+**Phase 2 (in progress):** chats are saved in PostgreSQL with every LLM call's tokens and cost, a refresh brings the chat back, and the page lists this browser's chats. Tests run on every push. Still to come: long chats trimmed to a token budget and folded into a rolling summary (steps 2.5 and 2.6), SQL reports (2.9) and the demo (2.10).
 
 ## Structure
 
@@ -16,7 +16,8 @@ apps/
   api/        Node.js + Express + TS      (core backend)
 services/
   ai/         Python + FastAPI            (LLM calls, later extraction and scoring)
-docs/         Roadmap, learning path, architecture notes
+docs/         Roadmap, learning path, design docs, session plans
+practice/     Practice packs and notes for each phase
 ```
 
 Request flow: `web (5173) → api (4000) → ai (8000) → Claude`. Only `services/ai` holds the LLM API key; the browser never talks to Claude directly.
@@ -107,12 +108,13 @@ It's up when Vite prints `Local:   http://localhost:5173/`.
 1. Open http://localhost:5173.
 2. Type `Hi` and press Enter.
 3. "Thinking…" appears, then the assistant replies within a few seconds, usually asking what you need.
+4. Refresh the page: the same chat comes back. **New chat** starts another, and **Your chats** reopens earlier ones.
 
 Terminal 1 logs one line per call with the model, tokens, cost and latency.
 
 ## Run the tests
 
-None of the tests call Claude or need the other services running. The `apps/api` database tests (`tests/db/`) need PostgreSQL up (`docker compose up -d`); they work in their own throwaway databases and never touch your data.
+None of the tests call Claude or need the other services running. The `apps/api` tests that use the database (`tests/db/` and `tests/chat.test.ts`) need PostgreSQL up (`docker compose up -d`); they work in their own throwaway databases and never touch your data.
 
 ```powershell
 cd services\ai; .venv\Scripts\Activate.ps1; pytest; cd ..\..

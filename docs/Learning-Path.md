@@ -1,9 +1,9 @@
 # GenAI Learning Path (tied to the build)
 
-**Goal (updated 2026-11-12):** move from web developer (3 yrs) to AI Engineer / FDE and be **industry ready** from this one project. The project must be finished and explainable before I start applying after April 2027, so speed now matters as much as depth. Depth goes where interviews look: the core Gen AI path.
+**Goal (updated 2026-11-12, reworded 2026-12-08):** learn to build production Gen AI systems end to end, from this one project. The project must be finished and explainable by April 2027, so speed now matters as much as depth. Depth goes to the core Gen AI path.
 **Learning mode v4 started:** Tuesday 2026-12-01 (three modes, Decision #34: I CODE, CLAUDE CODES, REVIEW ONLY; replaces the v3 tiers from 2026-11-12).
 **Time budget:** about 8 hours a week.
-**Last updated:** 2026-12-05 (session 3 Dec finished: 2.0 and 2.8 done, concepts #35–#43 added and #28 in five parts; scheduled runs always show the notes doc)
+**Last updated:** 2026-12-08 (session 5 Dec in progress: 2.1–2.3 done, 2.4 and 2.7 built and waiting for review, setup for 2.5 and 2.6 ready; practice packs added, section 7; concepts #44–#79 added; wording kept to the project)
 **Where this file lives:** `docs/Learning-Path.md` in the repo (for Claude Code) and `claude/Learning-Path.md` in the Claude Project (for chats). Keep both copies the same (Decision #22). The build plan is copied the same way: `docs/Roadmap.md` in the repo and Roadmap.md in the Claude Project. Phase and step numbers in this file follow that Roadmap (phases 0–12, steps like 1.9). The progress log (`docs/Progress-Log.md`) and the current session plan (`docs/Session-Plan.md`) live only in the repo, because the scheduled runs read them there.
 **Scope (Decision #16):** every industry topic is built inside AIWebLeadManager (Roadmap.md Phases 0–12). The RAG and agent side demos are now project modules (Phase 5 knowledge base, Phase 9 sales agent). No separate side-demo repos.
 **Review scheduling:** one weekly review of about 20 minutes.
@@ -15,7 +15,7 @@
 - "Prepare session" and "finish session" replace the end-of-session updates in seven places; scheduled tasks prepare each plan on a `session/<date>` branch.
 - Work is prepared ahead only when everything a step needs is done (dependency map in the Roadmap).
 - The dated timeline and the Build Map page are gone; progress lives in `docs/Progress-Log.md`.
-- Kept from v3: Python exercises, the weekly review, the per-phase rebuild, bug hunt and explain-back, design doc + demo, interview practice.
+- Kept from v3: Python exercises, the weekly review, the per-phase rebuild, bug hunt and explain-back, design doc + demo, weekly practice.
 
 ## Learning mode v4: the three modes (Decision #34, 2026-12-01)
 Every remaining Roadmap step has exactly one mode, written next to its step number. Claude names the mode at the start of the step, and I can change it.
@@ -27,7 +27,7 @@ Every remaining Roadmap step has exactly one mode, written next to its step numb
 - the new concepts this step brings, checked against the concept list
 
 ### I CODE
-**Criteria:** a core Gen AI part I must be able to write myself in an interview: prompts, conversation memory, streaming, structured output and validation, lead scoring logic, evals, embeddings and retrieval, tool-use loops, guardrail checks, caching. Also every step only I can do: design docs, schemas, eval sets, decisions, demos and customer work.
+**Criteria:** a core Gen AI part I must be able to write myself from a blank file: prompts, conversation memory, streaming, structured output and validation, lead scoring logic, evals, embeddings and retrieval, tool-use loops, guardrail checks, caching. Also every step only I can do: design docs, schemas, eval sets, decisions, demos and customer work.
 **How it runs:**
 1. Claude writes everything around the core part (routes, config, wiring), plus a stub (function signature and docstring) and a failing test.
 2. I write the core part. Claude gives hints, never the answer, one level at a time when I ask: (a) what the function must do, with its inputs and outputs; (b) which function, library or doc page to use; (c) the steps in plain English, no code.
@@ -39,13 +39,13 @@ The part I write is never prepared ahead of time (Roadmap.md, Preparing work ahe
 **Examples:** 2.5 token-based history truncation · 4.2 extraction via a tool schema / structured output.
 
 ### CLAUDE CODES
-**Criteria:** something I must be able to explain and discuss trade-offs for in an interview, but wouldn't be asked to write from scratch: the data layer, provider adapters, background jobs, framework rebuilds, model and provider comparisons, tracing, deployment (Phase 11, Decision #33).
+**Criteria:** something I must be able to explain and discuss trade-offs for, but don't need to write from scratch: the data layer, provider adapters, background jobs, framework rebuilds, model and provider comparisons, tracing, deployment (Phase 11, Decision #33).
 **How it runs:** Claude writes it, then explains it properly: what it does, why it's built this way, how it connects to the rest and the key lines. It explains every new concept in the five parts below, lists every file it changed and tells me what to test. I ask questions as I need.
 
 **Examples:** 2.3 database access layer in Node · 4.11 background job that runs extraction after a conversation ends.
 
 ### REVIEW ONLY
-**Criteria:** plumbing or boilerplate where nothing Gen AI happens and an interviewer wouldn't ask about it: setup, config, Docker and CI files, UI screens, CORS, wiring.
+**Criteria:** plumbing or boilerplate where nothing Gen AI happens and there's little to discuss: setup, config, Docker and CI files, UI screens, CORS, wiring.
 **How it runs:** Claude writes it, gives a summary of at most 5 lines, explains every new concept in the five parts below and shows the diff. I review it all, run what Claude tells me to test, and approve.
 
 **Examples:** 2.1 Docker Desktop + `docker-compose` running PostgreSQL · 2.8 GitHub Actions CI.
@@ -56,7 +56,7 @@ A concept is any idea, pattern, library feature or tool that the concept list be
 2. **Why we need it here**
 3. **How it works in our code**: the file and line numbers
 4. **A comparison to something from web dev**, if one fits
-5. **A common mistake or a likely interview question**
+5. **A common mistake, or a question to test myself**
 
 When it happens:
 - **CLAUDE CODES and REVIEW ONLY:** after Claude writes the code, before I review it.
@@ -75,7 +75,7 @@ When it happens:
 | Shallow CLAUDE CODES and REVIEW ONLY knowledge | I explain the whole phase design back in 5 minutes; Claude corrects the gaps | End of each phase | 15 min |
 | Feeling I understand when I don't | The weekly review is me explaining and answering, not Claude re-explaining | Weekly | 20 min |
 
-**Deployment (Decision #33, 2026-11-12):** I want to learn deployment, but after the project build is complete, not during it. Phase 11 (production deployment) is where it is learned. Step 4.15 (first deploy) is REVIEW ONLY: a live demo link before I apply, with the deployment learning left for Phase 11.
+**Deployment (Decision #33, 2026-11-12):** I want to learn deployment, but after the project build is complete, not during it. Phase 11 (production deployment) is where it is learned. Step 4.15 (first deploy) is REVIEW ONLY: an early live demo link, with the deployment learning left for Phase 11.
 
 ## The habits
 | Habit | How often | Time | Where |
@@ -85,7 +85,7 @@ When it happens:
 | Weekly review | Once a week | ~20 min | Claude chat |
 | Blank-file rebuild + bug hunt + explain-back | Once per phase | ~2 h total | PC |
 | Design doc + demo | Every phase | 1 hr each | Before the phase / after it |
-| Interview practice | Once a week from Phase 3 | 30 min | Phone or PC |
+| Weekly practice | Once a week from Phase 3 | 30 min | Phone or PC |
 
 ## 1. Python exercises (15–20 min, twice a week)
 1. I say **"give me a Python exercise"** (Claude checks the Drill log below).
@@ -136,11 +136,20 @@ New file, no AI, docs allowed. I rebuild the most important I CODE piece of the 
 - **Before the phase:** one page: goal, how it works (diagram), main decisions + alternatives, risks, how I'll test it. Claude reviews it like a senior engineer.
 - **After the phase:** 3–5 min screen recording: what it does, one hard problem I solved. Save the link in `docs/Progress-Log.md`.
 
-## 6. Interview practice (weekly from Phase 3)
+## 6. Weekly practice (from Phase 3)
 - LLM system design: one question per week (e.g. "design a support bot for 10k companies"), answered using my project's real decisions.
 - Theory questions: "teach me topic X with a quiz" on LLM theory topics.
 - Coding: one easy/medium Python problem per week (lists, dicts, strings, sorting).
-- Behavioural / FDE: tell the story of one decision or one bug from the project in 2 minutes.
+- Storytelling: tell the story of one decision or one bug from the project in 2 minutes.
+
+## 7. Practice packs (from 2026-12-08)
+Every phase gets a `practice/phase-N/` folder that I can read on GitHub and practise from any browser, writing in any plain text editor. Nothing in it needs the project running.
+- **I CODE steps:** a pack with the task and its rules, parts 1, 2 and 4 of every new concept (part 5 folded away until my code passes; part 3 comes when Claude points at my lines), a worked example done by hand, a check table, hints (a)–(c) in words and never code, a prompt to ask ChatGPT or Claude for a hint without the answer, and where it fits a standalone `starter.py` with self-checks that needs nothing installed. Claude checks that each starter fails when empty and passes with a private reference solution, which is then deleted and never committed.
+- **CLAUDE CODES and REVIEW ONLY steps:** read-and-understand notes in `notes/`, every new concept in five parts, plus check-yourself questions.
+- **Steps already done:** a pack to practise them again from a blank file, then compare with the repo.
+- **The session on my PC:** the repo already has the stubs, the wiring and the tests (marked expected-to-fail so CI stays green), so a 2-hour session goes on putting my code in place and checking it. The plan is in the folder's README.
+- `MY-NOTES.md` in the folder collects what I learned and my questions, for the weekly review.
+- **Wording:** everything in the repo stays about the project and learning it, with no personal plans or notes about life outside the project (the repo is public).
 
 ## Prepare session (Decision #38)
 When I say **"prepare session"**, Claude gives today's plan before any work starts. My session length isn't fixed: I can add hours ("prepare session 2 hours"); without them, Claude plans in blocks of about an hour, each ending at something working, so I can stop after any block.
@@ -304,7 +313,7 @@ Done 2026-12-02 on `session/2026-12-02` (Progress-Log entry of that date).
 - [ ] Security review and red-teaming
 - [ ] Data privacy basics (DPDP Act, GDPR), retention and deletion
 
-### Phase 12 — FDE
+### Phase 12 — Pilot customer
 - [ ] Customer discovery and scoping
 - [ ] Success metrics and stakeholder updates
 - [ ] Integrating with customer systems
@@ -362,6 +371,42 @@ Every concept met in the project, so nothing is missed or explained twice. Claud
 | 41 | CI with a GitHub Actions workflow: events, jobs, runners, steps | 2.8 | `.github/workflows/ci.yml` | 5-part (2026-12-03, 2.8) |
 | 42 | `npm ci`, the lockfile and dependency caching | 2.8 | `.github/workflows/ci.yml` (`npm ci`, `cache:`) | 5-part (2026-12-03, 2.8) |
 | 43 | Linting with ruff | 2.8 | `services/ai/pyproject.toml` `[tool.ruff]`; `ci.yml` `ruff check .` | 5-part (2026-12-03, 2.8) |
+| 44 | Docker Desktop and the WSL 2 backend | 2.1 | README troubleshooting; `docker-compose.yml` | 5-part (2026-12-05, 2.1) |
+| 45 | Publishing a port, bound to localhost | 2.1 | `docker-compose.yml` `ports` | 5-part (2026-12-05, 2.1) |
+| 46 | Pinning an image version (tags) | 2.1 | `docker-compose.yml` `image: postgres:18` | 5-part (2026-12-05, 2.1) |
+| 47 | The image's first-start setup (`POSTGRES_*` variables) | 2.1 | `docker-compose.yml` `environment` | 5-part (2026-12-05, 2.1) |
+| 48 | Healthchecks: running vs ready | 2.1 | `docker-compose.yml` `healthcheck`; the postgres service in `ci.yml` | 5-part (2026-12-05, 2.1) |
+| 49 | Bind mounts vs named volumes | 2.1 | `docker-compose.yml` `volumes` (`/migrations`, `/checks`, `pgdata`) | 5-part (2026-12-05, 2.1) |
+| 50 | psql and `docker compose exec` | 2.1 | `apps/api/tests/sql/001_check.sql`; README database commands | 5-part (2026-12-05, 2.1) |
+| 51 | PostgreSQL column types for chat data | 2.2 | `apps/api/migrations/001_create_chat_tables.sql` | 5-part (1, 2, 4 on 2026-12-05; 3 and 5 on 2026-12-08 in `practice/phase-2/2.2-migration`) |
+| 52 | Constraints: NOT NULL, CHECK, DEFAULT | 2.2 | `001_create_chat_tables.sql` | 5-part (as #51) |
+| 53 | Ids made by the database: identity columns and UUID defaults | 2.2 | `001_create_chat_tables.sql` | 5-part (as #51) |
+| 54 | What happens to children when a parent is deleted (`ON DELETE`) | 2.2 | `001_create_chat_tables.sql` | 5-part (as #51) |
+| 55 | Indexes | 2.2 | `001_create_chat_tables.sql` | 5-part (as #51) |
+| 56 | A migration inside one transaction (transactional DDL) | 2.2 | `001_check.sql`; `apps/api/src/db/migrations.ts` `runMigrations()` | 5-part (2026-12-05, 2.2) |
+| 57 | Testing a schema by its behaviour, with SQLSTATE codes | 2.2 | `001_check.sql` `pg_temp.must_be_refused` | 5-part (2026-12-05, 2.2) |
+| 58 | A connection pool | 2.3 | `apps/api/src/db/pool.ts` `createPool()` | 5-part (2026-12-08, `practice/phase-2/notes/2.3-database-layer.md`) |
+| 59 | Parameterized queries (`$1`, `$2`) | 2.3 | `apps/api/src/chat/repository.ts` | 5-part (2026-12-08, notes 2.3) |
+| 60 | Transactions in application code | 2.3 | `apps/api/src/db/transaction.ts` `withTransaction()` | 5-part (2026-12-08, notes 2.3) |
+| 61 | A migration runner: recorded, checksummed, locked | 2.3 | `apps/api/src/db/migrations.ts`; `src/migrate.ts`; `src/server.ts` | 5-part (2026-12-08, notes 2.3) |
+| 62 | Tests against a real, throwaway database | 2.3 | `apps/api/tests/db/helpers.ts` `freshDatabase()` | 5-part (2026-12-08, notes 2.3) |
+| 63 | The database as the source of truth for the history (D4) | 2.4 | `apps/api/src/chat/routes.ts` `parseChatInput()`; `repository.ts` `loadHistory()` | 5-part (2026-12-08, `practice/phase-2/notes/2.4-saving-messages.md`) |
+| 64 | Save first, and a retry that isn't saved twice (D6) | 2.4 | `repository.ts` `saveVisitorMessage()`; `apps/api/src/chat/history.ts` `toHistory()` | 5-part (2026-12-08, notes 2.4) |
+| 65 | A token count per message: exact or estimated (G4) | 2.4 | `history.ts` `estimateTokens()`; `routes.ts` (`replyTokens`) | 5-part (2026-12-08, notes 2.4) |
+| 66 | Recording every LLM call: task, tokens, cost, latency | 2.4 | `services/ai/app/llm.py` `LLMUsage`; `repository.ts` `saveReply()` | 5-part (2026-12-08, notes 2.4) |
+| 67 | localStorage: small, per browser, and allowed to fail | 2.7 | `apps/web/src/storage.ts` | 5-part (2026-12-08, `practice/phase-2/notes/2.7-saved-chats.md`) |
+| 68 | An unguessable id as the only key, and no "list everything" route | 2.7 | `routes.ts` `GET /conversations/:id/messages` | 5-part (2026-12-08, notes 2.7) |
+| 69 | Loading data when the page opens, and React's development double-run | 2.7 | `apps/web/src/App.tsx` (`resumed`, `openChat()`) | 5-part (2026-12-08, notes 2.7) |
+| 70 | Fitting a history into a budget: keep the newest that fit | 2.5 | `services/ai/app/history.py` `fit_history()` (mine) | Parts 1, 2, 4 (2026-12-08, 2.5 pack); 3 and 5 after my code passes |
+| 71 | `None` vs `0`: optional values and the `or` trap | 2.5 | `history.py` `message_tokens()` (mine) | Parts 1, 2, 4 (2026-12-08, 2.5 pack); 3 and 5 after my code passes |
+| 72 | A second LLM call with its own job | 2.6 | `services/ai/app/summary.py` `summarize()` (mine); `main.py` `chat()` | Parts 1, 2, 4 (2026-12-08, 2.6 pack); 3 and 5 after my code passes |
+| 73 | Writing a summarization prompt, and where its output goes | 2.6 | `prompts.py` `SUMMARY_PROMPT`; `summary.py` `system_prompt_with_summary()` (mine) | Parts 1, 2, 4 (2026-12-08, 2.6 pack); 3 and 5 after my code passes |
+| 74 | Graceful degradation: an optional step fails, the answer still goes out | 2.6 | `services/ai/app/main.py` `chat()` (the `try` around `summarize`) | 5-part (2026-12-08, 2.6 pack) |
+| 75 | Grouping and aggregates: `GROUP BY`, `count`, `sum`, `avg` | 2.9 | `practice/phase-2/2.9-sql-practice/my-answers.sql` (mine) | Parts 1, 2, 4 (2026-12-08, 2.9 pack); 3 and 5 after my queries match |
+| 76 | `LEFT JOIN`, and turning NULL into 0 with `coalesce` | 2.9 | `my-answers.sql` (mine) | Parts 1, 2, 4 (2026-12-08, 2.9 pack); 3 and 5 after my queries match |
+| 77 | One row per group: the first or last message of each chat | 2.9 | `my-answers.sql` (mine) | Parts 1, 2, 4 (2026-12-08, 2.9 pack); 3 and 5 after my queries match |
+| 78 | Times with a time zone, and grouping by day | 2.9 | `my-answers.sql` (mine) | Parts 1, 2, 4 (2026-12-08, 2.9 pack); 3 and 5 after my queries match |
+| 79 | A design doc with decision records | 2.0 | `docs/Phase-2-Design.md` | 5-part (2026-12-08, `practice/phase-2/2.0-design-doc`) |
 
 ## Review queue (missed check questions → weekly review)
 Claude asks these in the weekly review; mark them done when answered correctly. Answers in brackets are for Claude, so cover them when you review yourself.

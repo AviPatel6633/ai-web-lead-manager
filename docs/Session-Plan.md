@@ -1,7 +1,7 @@
 Date: 2026-12-05
 Branch: session/2026-12-05
 Steps: 2.1 (REVIEW ONLY), 2.2 (I CODE), 2.3 (CLAUDE CODES), 2.4 (REVIEW ONLY), 2.5 (I CODE), 2.6 (I CODE), 2.7 (REVIEW ONLY), 2.9 (I CODE), 2.10 (I CODE)
-Status: prepared
+Status: in progress
 Notes: https://claude.ai/artifact/1PT3oNNmDkN8ZPTkW7cyWs
 
 # Session plan: 5 December 2026
@@ -17,6 +17,27 @@ Details the guide uses. Claude Code: follow these, or say so before changing one
 - 2.7: the conversation list holds only this browser's ids from `localStorage`; no endpoint that lists all conversations before login (Phase 7).
 - 2.9: his queries go in `docs/sql/2.9-practice.sql`.
 
+
+## 8 Dec: what was done without the PC, and what's left
+On 8 Dec Avi asked for every Phase 2 step to be done first, readable on GitHub, and for the I CODE tasks to become practice packs he can study anywhere, then redo on his PC in one 2-hour session. Wording everywhere in the repo now stays about the project (Avi asked for this).
+
+Done in a cloud session on this branch, with CI as the test runner (no package installs there):
+- **2.4 (REVIEW ONLY): built** (e0a3a5c). The browser sends only the new message; `apps/api` saves every message and LLM call; the AI service returns the usage of every call. CI green.
+- **2.7 (REVIEW ONLY): built.** A refresh reopens the chat; New chat; "Your chats" from localStorage; `GET /api/conversations/:id/messages`; no route that lists conversations. CI green.
+- **2.5 and 2.6 (I CODE): setup only.** Stubs that keep the app working, the wiring in `main.py`, `HISTORY_TOKEN_BUDGET`, the `summary` model, `SummaryUpdate`, a per-call `max_tokens`, and `tests/test_history.py` and `tests/test_summary.py` marked xfail until Avi starts. Claude checked in its workspace that the tests fail on the stubs and pass with a reference solution, which was then deleted.
+- **Practice packs** in `practice/phase-2/`: 2.5, 2.6, 2.9 and 2.10, plus 2.0 and 2.2 to practise again; read-and-understand notes for 2.1, 2.3, 2.4, 2.7 and 2.8; the 2-hour PC plan in the folder's README.
+
+Two details changed from the plan above (said here, as the plan asks):
+- 2.4 and 2.7 were built in the cloud session instead of Claude Code on the PC, because Avi asked for everything first. Running them on the PC is part of approving them.
+- 2.9's answer file is `practice/phase-2/2.9-sql-practice/my-answers.sql`, next to its practice data and expected results, instead of `docs/sql/2.9-practice.sql`.
+
+Left, in order:
+1. Review the 2.4 and 2.7 diffs and run them on the PC (`npm install` in `apps/api` and `apps/web`, `npm run migrate`, chat, refresh). Approve or ask for changes.
+2. **2.5 I CODE**: `fit_history()` and its two helpers (pack: `practice/phase-2/2.5-token-budget/`).
+3. **2.6 I CODE**: confirm P1 and P2 in `docs/Phase-2-Design.md`, then `SUMMARY_PROMPT`, `summarize()` and `system_prompt_with_summary()`.
+4. **2.9 I CODE**: the six queries.
+5. **2.10 I CODE**: the demo.
+6. Finish session, then merge the pull request.
 
 ## Mode change: 2.2 switched to CLAUDE CODES
 On 5 Dec, after the first review, Avi switched 2.2 from I CODE to CLAUDE CODES. Avi wrote the three tables (commit 587ee6b, all 8 checks passed). Claude wrote the review fixes: the four indexes, the `summary_through` reference, `cost_usd numeric(14, 10)`, identity ids, the `task` and `model` rules and the comments. The Progress-Log entry should record that split.
@@ -54,52 +75,52 @@ No fixed session length, so the plan comes in two blocks. Each ends at something
 2. **Why we need it here:** the official `postgres` image is a Linux image. Docker Desktop is the one install that lets your Windows PC run it, and later the app containers (4.15).
 3. **How it works in our code:** nothing in the repo installs it; `docker-compose.yml` assumes the engine is running. The README's new troubleshooting row covers the error you get when it isn't (`dockerDesktopLinuxEngine: The system cannot find the file specified`).
 4. **Web dev comparison:** like installing Node once and using it in every project. And like a virtual machine, but lighter: all your containers share that one Linux VM.
-5. **Common mistake or interview question:** running `docker compose` while Docker Desktop is still starting, and getting "error during connect". Interview question: "Container vs virtual machine?" (A VM boots its own operating system kernel; containers share the host's kernel, so they start in seconds and use less memory. On Windows and Mac, one hidden Linux VM provides that kernel.)
+5. **Common mistake, or a question to test yourself:** running `docker compose` while Docker Desktop is still starting, and getting "error during connect". Test yourself: "Container vs virtual machine?" (A VM boots its own operating system kernel; containers share the host's kernel, so they start in seconds and use less memory. On Windows and Mac, one hidden Linux VM provides that kernel.)
 
 #### #45 Publishing a port, bound to localhost
 1. **What it is:** a container has its own network. `"127.0.0.1:5432:5432"` means: listen on your PC at address 127.0.0.1, port 5432 (the left side), and forward to port 5432 inside the container (the right side). Written as `"5432:5432"`, Docker listens on every network interface of your PC, so other devices on your Wi-Fi could connect.
 2. **Why we need it here:** the API (2.3) and tools on your PC reach the database at `localhost:5432`. D8 allows a dev password in git only because nothing outside your PC can reach the database.
 3. **How it works in our code:** `docker-compose.yml:21-24`.
 4. **Web dev comparison:** `app.listen(4000, "127.0.0.1")` vs `app.listen(4000)`. Vite listens on localhost by default, and `vite --host` opens it to your network.
-5. **Common mistake or interview question:** leaving out `127.0.0.1` with a weak password. On a Linux server it's worse: Docker's published ports skip the `ufw` firewall rules, a known cause of databases left open to the internet. Interview question: "In `host:container`, which side is which?" (Left is your machine, right is the container.)
+5. **Common mistake, or a question to test yourself:** leaving out `127.0.0.1` with a weak password. On a Linux server it's worse: Docker's published ports skip the `ufw` firewall rules, a known cause of databases left open to the internet. Test yourself: "In `host:container`, which side is which?" (Left is your machine, right is the container.)
 
 #### #46 Pinning an image version (tags)
 1. **What it is:** the part after the colon in `postgres:18` is a tag, and it picks the version. `postgres` with no tag means `postgres:latest`, which moves to every new major release. A tag can be exact (`18.1`) or a major line (`18`), which still gets bug-fix releases.
 2. **Why we need it here:** PostgreSQL major versions store data in formats that don't mix. If the tag moved from 18 to 19 on its own, the container would refuse to start on your old data. PostgreSQL 19 came out on 19 Nov 2026. I pinned 18: it has had a year of fixes, and pgvector (Phase 5) supports it. Moving to 19 later is a planned change: with only test data, it's `down -v` and up again.
 3. **How it works in our code:** `docker-compose.yml:14-15`. `docker compose pull`, then `docker compose up -d`, moves you to the newest 18.x.
 4. **Web dev comparison:** like `"express": "^5.3.0"` in `package.json`: fixes yes, next major no. `latest` is like `"*"`.
-5. **Common mistake or interview question:** `image: postgres` with no tag. When `latest` moved from 17 to 18, many setups broke, because 18 also moved its data folder (the comment at `docker-compose.yml:26-27`). Interview question: "Why pin versions in infrastructure?" (Builds you can repeat, and no surprise upgrades.)
+5. **Common mistake, or a question to test yourself:** `image: postgres` with no tag. When `latest` moved from 17 to 18, many setups broke, because 18 also moved its data folder (the comment at `docker-compose.yml:26-27`). Test yourself: "Why pin versions in infrastructure?" (Builds you can repeat, and no surprise upgrades.)
 
 #### #47 The image's first-start setup (`POSTGRES_*` variables)
 1. **What it is:** on its first start, the `postgres` image finds an empty data folder. It creates the database files, then uses `POSTGRES_USER`, `POSTGRES_PASSWORD` and `POSTGRES_DB` to create the user and the database. On every later start the folder already has data, so it ignores those variables.
 2. **Why we need it here:** that's how the user and database `leadmanager` exist without you typing any SQL.
 3. **How it works in our code:** `docker-compose.yml:16-20`, read once. After that the user and password live in the `pgdata` volume (line 28).
 4. **Web dev comparison:** like a seed script that runs only when the database is empty.
-5. **Common mistake or interview question:** changing the password in `docker-compose.yml` and then wondering why logging in fails: the old password is still in the volume. Change it with SQL (`ALTER USER`) or reset with `down -v`, which deletes the data. Interview question: "Where do real database passwords go?" (Not in a compose file in git: in a secrets manager, step 11.3.)
+5. **Common mistake, or a question to test yourself:** changing the password in `docker-compose.yml` and then wondering why logging in fails: the old password is still in the volume. Change it with SQL (`ALTER USER`) or reset with `down -v`, which deletes the data. Test yourself: "Where do real database passwords go?" (Not in a compose file in git: in a secrets manager, step 11.3.)
 
 #### #48 Healthchecks: running vs ready
 1. **What it is:** a command Docker runs inside the container every few seconds. Exit code 0 means healthy. `pg_isready` asks PostgreSQL whether it accepts connections yet. A container shows "running" a few seconds before PostgreSQL is ready, longer on the first start, when it creates the database.
 2. **Why we need it here:** `docker compose ps` shows `(healthy)` once you can connect, so you know when psql will work. Later, CI (2.3) and the app containers (4.15) wait for "healthy" before they run migrations or tests.
 3. **How it works in our code:** `docker-compose.yml:33-39`: every 5 s, 3 s to answer, unhealthy after 10 failures in a row, and failures in the first 10 s don't count (`start_period`).
 4. **Web dev comparison:** the same idea as our `/health` in `services/ai` and `/api/health` in `apps/api`.
-5. **Common mistake or interview question:** a script that starts the database and runs migrations straight away gets "connection refused" some of the time, because it raced the startup. Interview question: "Liveness vs readiness?" (Is the process alive, vs can it take traffic now.)
+5. **Common mistake, or a question to test yourself:** a script that starts the database and runs migrations straight away gets "connection refused" some of the time, because it raced the startup. Test yourself: "Liveness vs readiness?" (Is the process alive, vs can it take traffic now.)
 
 #### #49 Bind mounts vs named volumes
 1. **What it is:** a bind mount shows a folder from your PC inside the container, at a path you choose. A named volume (#40) is storage that Docker manages. `:ro` makes a mount read-only inside the container.
 2. **Why we need it here:** psql runs inside the container and can only read files the container can see. Two bind mounts let it run your migration and the 2.2 check straight from the repo: save in VS Code, run the check, and it sees your latest edit. They're read-only, so nothing in the container can change your files.
 3. **How it works in our code:** `docker-compose.yml:29-32`: `./apps/api/migrations` appears as `/migrations`, and `./apps/api/tests/sql` as `/checks`. The paths are relative to the compose file (the repo root). The check includes your file with `\i /migrations/001_create_chat_tables.sql` (`apps/api/tests/sql/001_check.sql:37`).
 4. **Web dev comparison:** like Vite's dev server reading your `src` folder: edit, and the next request sees it. Volume vs bind mount is like an app's own storage vs a shared folder.
-5. **Common mistake or interview question:** keeping the database's own data in a bind mount on Windows, which is slow and causes file permission errors. That's why the data uses a named volume, and only small SQL files use bind mounts.
+5. **Common mistake, or a question to test yourself:** keeping the database's own data in a bind mount on Windows, which is slow and causes file permission errors. That's why the data uses a named volume, and only small SQL files use bind mounts.
 
 #### #50 psql and `docker compose exec`
 1. **What it is:** psql is PostgreSQL's command-line client. You type SQL, plus backslash commands: `\dt` lists tables, `\d messages` describes one, `\q` quits. `docker compose exec <service> <command>` runs a command inside that service's running container.
 2. **Why we need it here:** psql already comes inside the `postgres` image, so you install nothing on Windows to look into the database. The 2.2 check is a psql script: `-f` runs a file.
 3. **How it works in our code:** the commands are in the README ("Database (Phase 2)") and `CLAUDE.md`. In the check: `\set ON_ERROR_STOP on` (`001_check.sql:15`) stops at the first error, `\i` (`:37`) runs another file, and `\echo` prints a line.
 4. **Web dev comparison:** psql is to the database what the browser DevTools console is to a page. `docker compose exec` is like opening a terminal on that machine for one command.
-5. **Common mistake or interview question:** `exec` needs the container running (`up -d` first); `docker compose run` starts a new container instead. Without `ON_ERROR_STOP`, psql carries on after an error, and a script can look like it passed. Interview question: "How do you see a table's structure?" (`\d table` in psql, or `information_schema.columns` in SQL.)
+5. **Common mistake, or a question to test yourself:** `exec` needs the container running (`up -d` first); `docker compose run` starts a new container instead. Without `ON_ERROR_STOP`, psql carries on after an error, and a script can look like it passed. Test yourself: "How do you see a table's structure?" (`\d table` in psql, or `information_schema.columns` in SQL.)
 
 ### For 2.2 (I CODE): parts 1, 2 and 4 now
-Parts 3 (your lines) and 5 (common mistake or interview question) come after your migration passes the check and the review. Giving them now would give away the schema. #56 and #57 are about the check I wrote, so they get all five parts now.
+Parts 3 (your lines) and 5 (common mistake, or a question to test yourself) come after your migration passes the check and the review. Giving them now would give away the schema. #56 and #57 are about the check I wrote, so they get all five parts now.
 
 #### #51 PostgreSQL column types for chat data
 1. **What it is:** every column has a type that decides what it can hold, and how it compares and sorts. The families you'll choose from: `uuid` (a 128-bit id); whole numbers, `integer` (up to about 2.1 billion) and `bigint` (far larger); `text` (any length) vs `varchar(n)` (with a limit); exact decimals, `numeric(precision, scale)`, vs floating point, `real` and `double precision` (fast but approximate: 0.1 + 0.2 isn't exactly 0.3); and time, `timestamptz` (a moment in time, stored in UTC and shown in your time zone) vs `timestamp` (a date and clock time with no time zone).
@@ -131,14 +152,14 @@ Parts 3 (your lines) and 5 (common mistake or interview question) come after you
 2. **Why we need it here:** the check runs your migration inside a transaction and rolls back at the end, so you can run it again after every edit without dropping tables. The migration tool in 2.3 will wrap each file the same way. That's why your file must not contain its own BEGIN or COMMIT.
 3. **How it works in our code:** `apps/api/tests/sql/001_check.sql:18` opens the transaction; `:34` remembers its id; `:37` runs your file; `:40-46` fail if your file ended the transaction; `:262` rolls everything back. If a check fails, `ON_ERROR_STOP` (`:15`) stops psql, the connection closes, and PostgreSQL rolls back by itself.
 4. **Web dev comparison:** like a transaction around "create the order + reduce the stock" in an API handler: both or neither.
-5. **Common mistake or interview question:** a migration that fails half way on MySQL leaves the schema half-changed; on PostgreSQL it doesn't. Some statements can't run inside a transaction at all, such as `CREATE INDEX CONCURRENTLY` (used on big live tables), and migration tools let you mark those files. Interview question: "What does ACID mean?" (This is the A, atomicity.)
+5. **Common mistake, or a question to test yourself:** a migration that fails half way on MySQL leaves the schema half-changed; on PostgreSQL it doesn't. Some statements can't run inside a transaction at all, such as `CREATE INDEX CONCURRENTLY` (used on big live tables), and migration tools let you mark those files. Test yourself: "What does ACID mean?" (This is the A, atomicity.)
 
 #### #57 Testing a schema by its behaviour, with SQLSTATE codes
 1. **What it is:** instead of reading the schema, the check does what the app will do: inserts that must work, and inserts that must be refused. Every PostgreSQL error carries a five-character SQLSTATE code that says what kind of error it is: `23502` a NOT NULL broken, `23503` a foreign key broken, `23514` a CHECK broken, `22P02` a value that isn't valid for its type (for example, an enum).
 2. **Why we need it here:** there's no Node database code until 2.3, so the 2.2 failing test is a psql script. Testing behaviour leaves the choices to you: a role rule written as a CHECK, an enum type or a lookup table all pass, because each one refuses `'system'`.
 3. **How it works in our code:** `001_check.sql:118-132` defines `pg_temp.must_be_refused`. It runs one statement and passes only if the database refuses it with one of the expected codes; any other error is reported with its message. Checks 6 and 8 (`:174-195`, `:223-260`) use it 15 times. Checks 4, 5 and 7 insert rows that must work.
 4. **Web dev comparison:** like a supertest API test: send a bad request and expect 400, send a good one and expect 201, without reading the route's code.
-5. **Common mistake or interview question:** counting every error as "refused", so a typo in a column name looks like a passing test. The helper accepts only the expected codes. In 2.3 the same codes become HTTP answers (for example, `23503` on a message insert means the conversation doesn't exist: 404). Interview question: "How do you test a migration?" (Run it on a real database of the same version, in CI too, then check the constraints with real inserts.)
+5. **Common mistake, or a question to test yourself:** counting every error as "refused", so a typo in a column name looks like a passing test. The helper accepts only the expected codes. In 2.3 the same codes become HTTP answers (for example, `23503` on a message insert means the conversation doesn't exist: 404). Test yourself: "How do you test a migration?" (Run it on a real database of the same version, in CI too, then check the constraints with real inserts.)
 
 ## 3. Manual tasks for you
 

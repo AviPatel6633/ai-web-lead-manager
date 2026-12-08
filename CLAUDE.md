@@ -12,7 +12,7 @@ docs/Roadmap.md at the start of every session.
 - Start each step with: step, mode, goal, what's set up, new concepts, and
   for I CODE the file, function and failing test.
 - Explain every new concept in five parts (what, why here, our code with
-  lines, web dev comparison, mistake or interview question); check and
+  lines, web dev comparison, mistake or question to test myself); check and
   update the concept list. For I CODE, parts 3 and 5 after my code passes.
 - Gen AI decisions: your recommendation and its main downside; wait for my OK.
 - Prepare ahead only when all needs are done (dependency map), on a prep/
@@ -23,6 +23,10 @@ docs/Roadmap.md at the start of every session.
 - Scheduled plans are on session/<date> branches: check out the newest and
   read docs/Session-Plan.md. Never commit to main or merge anything.
 - Say where we are with Roadmap step numbers.
+- Keep every file in the repo about the project and learning it: no personal
+  plans or notes about my life outside the project (the repo is public).
+- Practice packs for each phase live in `practice/phase-N/` (Learning-Path
+  section 7): hints in words, never the answer; never commit a reference solution.
 
 ## Project
 
@@ -30,7 +34,7 @@ AI Web Lead Manager: a lead qualification SaaS. A chatbot on a website talks to 
 
 ## Current state
 
-Phase 1 is done (2026-12-02); Phase 2 (saved conversations) is designed in `docs/Phase-2-Design.md`. PostgreSQL 18 runs in Docker (`docker-compose.yml`, step 2.1). `apps/api` connects through `DATABASE_URL` (`src/db/pool.ts`, step 2.3); routes start saving data in 2.4. SQL migrations go in `apps/api/migrations/` (numbered `NNN_name.sql`, no BEGIN/COMMIT inside, never edited after they ran); `npm run migrate` runs them (`src/db/migrations.ts`, our own runner, recorded in `schema_migrations`), and the API refuses to start while one is pending (D11). `services/ai` has a FastAPI skeleton. `apps/api` has an Express 5 + TypeScript scaffold that proxies `/api/chat` to the AI service. `apps/web` has a React 19 + Vite + TypeScript chat page; in dev, Vite proxies `/api` to `apps/api` (target `VITE_API_URL`, default `http://localhost:4000`), so no CORS is needed. When a service gets new tooling (`package.json`, `pyproject.toml`, etc.), add its real commands to this file, including how to run a single test.
+Phase 1 is done (2026-12-02); Phase 2 (saved conversations) is designed in `docs/Phase-2-Design.md`. PostgreSQL 18 runs in Docker (`docker-compose.yml`, step 2.1). `apps/api` connects through `DATABASE_URL` (`src/db/pool.ts`, step 2.3). Since 2.4 the browser sends only `{conversationId?, message}`; `apps/api` saves every message and LLM call (`src/chat/`), sends the AI service `{summary, messages}` and saves its `{reply, usage, summary}`. 2.7 added `GET /api/conversations/:id/messages` and the page keeps this browser's chat ids in localStorage (`apps/web/src/storage.ts`). In `services/ai`, `main.py` fits the history into `HISTORY_TOKEN_BUDGET` (`app/history.py`, 2.5) and folds what's left out into a rolling summary (`app/summary.py`, 2.6); both are stubs until Avi writes them, and their tests (`tests/test_history.py`, `tests/test_summary.py`) are marked xfail until he starts. SQL migrations go in `apps/api/migrations/` (numbered `NNN_name.sql`, no BEGIN/COMMIT inside, never edited after they ran); `npm run migrate` runs them (`src/db/migrations.ts`, our own runner, recorded in `schema_migrations`), and the API refuses to start while one is pending (D11). `services/ai` has a FastAPI skeleton. `apps/api` has an Express 5 + TypeScript scaffold that proxies `/api/chat` to the AI service. `apps/web` has a React 19 + Vite + TypeScript chat page; in dev, Vite proxies `/api` to `apps/api` (target `VITE_API_URL`, default `http://localhost:4000`), so no CORS is needed. When a service gets new tooling (`package.json`, `pyproject.toml`, etc.), add its real commands to this file, including how to run a single test.
 
 A copy of the roadmap is in `docs/Roadmap.md`; the decision log (Decisions.md) lives only in the Claude project. `docs/` is also for architecture notes, API contracts and decision records as they're written.
 
@@ -84,6 +88,8 @@ pytest tests/test_health.py::test_health_returns_ok
 ruff check .
 ```
 
+For 2.5 and 2.6, delete the `pytestmark` line at the top of the test file first, then run `pytest tests/test_history.py` or `pytest tests/test_summary.py`.
+
 The first runs the dev server, the second runs all tests, the third runs a single test, the fourth lints (rules in `pyproject.toml`; `ruff check . --fix` fixes what it can).
 
 API (run from `apps\api`; first time: `npm install`):
@@ -98,7 +104,7 @@ npm run typecheck
 npm run build
 ```
 
-`npm run migrate` runs pending migrations on `DATABASE_URL`. `npm run dev` watches and reloads `src/server.ts` on port 4000; it stops at startup if the database is unreachable or a migration is pending. `npm test` runs all tests (Vitest + supertest, with a fake `fetch` so no AI service is needed); the tests in `tests/db/` need PostgreSQL running and each file works in its own throwaway database `leadmanager_test_<name>` (set `TEST_DATABASE_URL` to use another server). Run Vitest from PowerShell or cmd: from Git Bash on `/e/...` it can see the drive as both `e:` and `E:` and fail with "Vitest failed to find the runner". The third command runs a single test by name. `npm run build` compiles to `dist/` and `npm start` runs it.
+`npm run migrate` runs pending migrations on `DATABASE_URL`. `npm run dev` watches and reloads `src/server.ts` on port 4000; it stops at startup if the database is unreachable or a migration is pending. `npm test` runs all tests (Vitest + supertest, with a fake `fetch` so no AI service is needed); the tests in `tests/db/` and `tests/chat.test.ts` need PostgreSQL running and each file works in its own throwaway database `leadmanager_test_<name>` (set `TEST_DATABASE_URL` to use another server). Run Vitest from PowerShell or cmd: from Git Bash on `/e/...` it can see the drive as both `e:` and `E:` and fail with "Vitest failed to find the runner". The third command runs a single test by name. `npm run build` compiles to `dist/` and `npm start` runs it.
 
 Web (run from `apps\web`; first time: `npm install`):
 
