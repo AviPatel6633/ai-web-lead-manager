@@ -72,3 +72,24 @@ export async function sendChat(conversationId: string | null, message: string): 
   }
   return { conversationId: body.conversationId, reply: body.reply };
 }
+
+// Loads a saved chat (2.7). Returns null when the chat no longer exists
+// (deleted, or the database was reset), so the page can forget it.
+export async function loadConversation(conversationId: string): Promise<ChatMessage[] | null> {
+  let res: Response;
+  try {
+    res = await fetch(`/api/conversations/${encodeURIComponent(conversationId)}/messages`, {
+      signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
+    });
+  } catch (err) {
+    throw new ChatError(MESSAGES.unavailable, null, err);
+  }
+  if (res.status === 404) return null;
+  const body = await res.json().catch(() => null);
+  if (!res.ok) throw new ChatError(messageForStatus(res.status), res.status, body?.detail);
+  if (!Array.isArray(body?.messages)) throw new ChatError(MESSAGES.unknown, res.status, body);
+  return body.messages.map((m: { role: ChatMessage["role"]; content: string }) => ({
+    role: m.role,
+    content: m.content,
+  }));
+}
