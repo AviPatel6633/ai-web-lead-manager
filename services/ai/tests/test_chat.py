@@ -38,7 +38,9 @@ class FakeLLM:
         self.error = error
         self.calls: list[tuple[str, list[ChatMessage], str]] = []
 
-    async def generate(self, system: str, messages: list[ChatMessage], task: str) -> LLMResult:
+    async def generate(
+        self, system: str, messages: list[ChatMessage], task: str, max_tokens: int | None = None
+    ) -> LLMResult:
         self.calls.append((system, messages, task))
         if self.error:
             raise self.error

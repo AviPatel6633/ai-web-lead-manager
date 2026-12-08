@@ -17,7 +17,9 @@ class ChatMessage(BaseModel):
 class ChatRequest(BaseModel):
     # The rolling summary of everything before `messages` (step 2.6); empty until then.
     summary: str = Field(default="", max_length=20_000)
-    messages: list[ChatMessage] = Field(min_length=1, max_length=50)
+    # apps/api sends every message after the summary (D7), so this is a safety
+    # limit, not the budget: fit_history (2.5) decides what reaches the LLM.
+    messages: list[ChatMessage] = Field(min_length=1, max_length=500)
 
     @model_validator(mode="after")
     def check_turn_order(self) -> "ChatRequest":
@@ -39,7 +41,17 @@ class LLMUsage(BaseModel):
     latency_ms: int
 
 
+class SummaryUpdate(BaseModel):
+    """A new rolling summary (2.6), returned only when one was written."""
+
+    text: str
+    # How many of the request's messages, from the start, the summary now
+    # covers. apps/api moves conversations.summary_through to the last of them.
+    covers: int = Field(ge=1)
+
+
 class ChatResponse(BaseModel):
     reply: str
     # Every LLM call this request made, so apps/api can save their cost (D5).
     usage: list[LLMUsage]
+    summary: SummaryUpdate | None = None

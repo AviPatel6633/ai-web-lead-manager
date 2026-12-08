@@ -4,9 +4,11 @@ from typing import Annotated
 from fastapi import Depends, FastAPI, Request
 from fastapi.responses import JSONResponse
 
+from app.config import settings
+from app.history import fit_history
 from app.llm import LLMClient, LLMError, LLMNotConfiguredError, LLMTimeoutError, get_llm_client
-from app.prompts import SYSTEM_PROMPT
-from app.schemas import ChatRequest, ChatResponse
+from app.schemas import ChatRequest, ChatResponse, LLMUsage, SummaryUpdate
+from app.summary import summarize, system_prompt_with_summary
 
 # Uvicorn only sets up its own loggers; this gives our app.* loggers output too.
 logging.basicConfig(level=logging.INFO, format="%(levelname)s:     %(name)s: %(message)s")
@@ -44,5 +46,31 @@ async def chat(
     request: ChatRequest,
     llm: Annotated[LLMClient, Depends(get_llm_client)],
 ) -> ChatResponse:
-    result = await llm.generate(SYSTEM_PROMPT, request.messages, task="chat")
-    return ChatResponse(reply=result.text, usage=[result.usage])
+    # D7: keep the history inside the budget (2.5), and fold what's left out
+    # into the rolling summary (2.6).
+    fitted = fit_history(request.summary, request.messages, settings.history_token_budget)
+    usage: list[LLMUsage] = []
+    summary = request.summary
+    summary_update: SummaryUpdate | None = None
+
+    if fitted.dropped:
+        logger.info(
+            "History over budget: %d of %d messages left out",
+            len(fitted.dropped),
+            len(request.messages),
+        )
+        try:
+            result = await summarize(llm, request.summary, fitted.dropped)
+        except LLMError as exc:
+            # Still answer. apps/api only moves summary_through when a summary
+            # comes back, so these messages are summarized on a later turn.
+            logger.warning("Summary call failed, answering without a new summary: %s", exc)
+            result = None
+        if result is not None:
+            usage.append(result.usage)
+            summary = result.text
+            summary_update = SummaryUpdate(text=result.text, covers=len(fitted.dropped))
+
+    reply = await llm.generate(system_prompt_with_summary(summary), fitted.kept, task="chat")
+    usage.append(reply.usage)
+    return ChatResponse(reply=reply.text, usage=usage, summary=summary_update)

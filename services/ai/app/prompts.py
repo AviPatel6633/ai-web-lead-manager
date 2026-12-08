@@ -14,3 +14,8 @@ questions before asking yours. Don't make up prices, features or promises; \
 if you don't know something, say a team member will follow up. If a visitor \
 doesn't want to share something, accept that and move on.
 """
+
+# Step 2.6 (I CODE): the instructions for the summary call. Yours to write once
+# the wording and the summary's place in the chat call are agreed (a Gen AI
+# decision). G2: at most ~300 tokens, and it must keep the lead facts above.
+SUMMARY_PROMPT = ""
