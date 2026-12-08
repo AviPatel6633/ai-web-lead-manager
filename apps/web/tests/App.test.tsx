@@ -21,20 +21,50 @@ afterEach(() => {
   vi.useRealTimers();
 });
 
+const ID = "6f1c2a8e-3b4d-4c5e-9f60-718293a4b5c6";
+
+// The JSON body of the n-th request the page sent.
+function sentBody(fetchFn: { mock: { calls: unknown[] } }, n = 0) {
+  const [url, init] = fetchFn.mock.calls[n] as unknown as [string, RequestInit];
+  expect(url).toBe("/api/chat");
+  return JSON.parse(init.body as string);
+}
+
 describe("App", () => {
-  it("sends the history and shows the reply", async () => {
-    const fetchFn = mockFetch(200, { reply: "Hi! What brings you here?" });
+  it("sends only the new message and shows the reply (D4)", async () => {
+    const fetchFn = mockFetch(200, { conversationId: ID, reply: "Hi! What brings you here?" });
     render(<App />);
 
     send("Hello");
 
     expect(await screen.findByText("Hi! What brings you here?")).toBeTruthy();
     expect(screen.getByText("Hello")).toBeTruthy();
-    const [url, init] = fetchFn.mock.calls[0] as unknown as [string, RequestInit];
-    expect(url).toBe("/api/chat");
-    expect(JSON.parse(init.body as string)).toEqual({
-      messages: [{ role: "user", content: "Hello" }],
-    });
+    expect(sentBody(fetchFn)).toEqual({ message: "Hello" });
+  });
+
+  it("continues the same conversation with the next message", async () => {
+    const fetchFn = mockFetch(200, { conversationId: ID, reply: "Noted." });
+    render(<App />);
+
+    send("Hello");
+    await screen.findByText("Noted.");
+    send("Budget is 2 lakh");
+    await vi.waitFor(() => expect(fetchFn).toHaveBeenCalledTimes(2));
+
+    expect(sentBody(fetchFn, 1)).toEqual({ conversationId: ID, message: "Budget is 2 lakh" });
+  });
+
+  it("retries in the chat where the API already saved the message (D6)", async () => {
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    const fetchFn = mockFetch(503, { detail: "LLM is not configured", conversationId: ID });
+    render(<App />);
+
+    send("My email is asha@example.com");
+    await screen.findByRole("alert");
+    fireEvent.click(screen.getByRole("button", { name: "Send" }));
+    await vi.waitFor(() => expect(fetchFn).toHaveBeenCalledTimes(2));
+
+    expect(sentBody(fetchFn, 1)).toEqual({ conversationId: ID, message: "My email is asha@example.com" });
   });
 
   it.each([
@@ -43,6 +73,7 @@ describe("App", () => {
     [503, MESSAGES.unavailable],
     [500, MESSAGES.unavailable],
     [422, MESSAGES.rejected],
+    [404, MESSAGES.notFound],
     [418, MESSAGES.unknown],
   ])("shows a friendly error for status %i and keeps the text", async (status, message) => {
     vi.spyOn(console, "error").mockImplementation(() => {});

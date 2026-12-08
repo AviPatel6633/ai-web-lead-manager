@@ -2,6 +2,7 @@ import asyncio
 from types import SimpleNamespace
 
 import anthropic
+from anthropic.types.beta import BetaMessage
 import httpx
 import pytest
 
@@ -141,3 +142,28 @@ def test_generate_turns_final_timeout_into_llm_timeout_error(sleeps):
         asyncio.run(make_client(fake).generate("system", messages, task="chat"))
 
     assert fake.calls == 3
+
+
+def test_generate_returns_the_text_and_its_usage(sleeps, monkeypatch):
+    monkeypatch.setattr(llm.settings, "llm_models_by_task", {"chat": "claude-haiku-5-5"})
+    reply = BetaMessage.model_validate({
+        "id": "msg_test",
+        "type": "message",
+        "role": "assistant",
+        "model": "claude-haiku-5-5",
+        "content": [{"type": "text", "text": "Hello"}],
+        "stop_reason": "end_turn",
+        "usage": {"input_tokens": 1000, "output_tokens": 200},
+    })
+    fake = FakeMessages([], reply=reply)
+    messages = [ChatMessage(role="user", content="Hi")]
+
+    result = asyncio.run(make_client(fake).generate("system", messages, task="chat"))
+
+    assert result.text == "Hello"
+    assert result.usage.task == "chat"
+    assert result.usage.model == "claude-haiku-5-5"
+    assert (result.usage.input_tokens, result.usage.output_tokens) == (1000, 200)
+    # $0.10 per 1M input tokens and $0.50 per 1M output tokens (PRICES_PER_MTOK).
+    assert result.usage.cost_usd == pytest.approx((1000 * 0.1 + 200 * 0.5) / 1_000_000)
+    assert result.usage.latency_ms >= 0

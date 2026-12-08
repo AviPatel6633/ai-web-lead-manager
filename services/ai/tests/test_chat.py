@@ -3,12 +3,31 @@ from anthropic.types.beta import BetaMessage
 from fastapi.testclient import TestClient
 
 from app.config import settings
-from app.llm import LLMError, LLMNotConfiguredError, LLMTimeoutError, get_llm_client, model_for_task, reply_text
+from app.llm import (
+    LLMError,
+    LLMNotConfiguredError,
+    LLMResult,
+    LLMTimeoutError,
+    get_llm_client,
+    model_for_task,
+    reply_text,
+)
 from app.main import app
 from app.prompts import SYSTEM_PROMPT
-from app.schemas import ChatMessage
+from app.schemas import ChatMessage, LLMUsage
 
 client = TestClient(app)
+
+
+def fake_usage(task: str, input_tokens: int = 100, output_tokens: int = 20) -> LLMUsage:
+    return LLMUsage(
+        task=task,
+        model="claude-haiku-5-5",
+        input_tokens=input_tokens,
+        output_tokens=output_tokens,
+        cost_usd=0.00002,
+        latency_ms=900,
+    )
 
 
 class FakeLLM:
@@ -19,11 +38,11 @@ class FakeLLM:
         self.error = error
         self.calls: list[tuple[str, list[ChatMessage], str]] = []
 
-    async def generate(self, system: str, messages: list[ChatMessage], task: str) -> str:
+    async def generate(self, system: str, messages: list[ChatMessage], task: str) -> LLMResult:
         self.calls.append((system, messages, task))
         if self.error:
             raise self.error
-        return self.reply
+        return LLMResult(text=self.reply, usage=fake_usage(task))
 
 
 @pytest.fixture
@@ -56,17 +75,49 @@ def claude_response(
     })
 
 
-def test_chat_returns_llm_reply(use_llm):
+def test_chat_returns_llm_reply_and_its_usage(use_llm):
     llm = use_llm(FakeLLM(reply="Hello there"))
 
     response = client.post("/chat", json=say("Hi"))
 
     assert response.status_code == 200
-    assert response.json() == {"reply": "Hello there"}
+    assert response.json() == {
+        "reply": "Hello there",
+        "usage": [fake_usage("chat").model_dump()],
+    }
     system, messages, task = llm.calls[0]
     assert system == SYSTEM_PROMPT
     assert messages == [ChatMessage(role="user", content="Hi")]
     assert task == "chat"
+
+
+def test_chat_accepts_token_counts_and_an_empty_summary(use_llm):
+    llm = use_llm(FakeLLM())
+
+    response = client.post(
+        "/chat",
+        json={"summary": "", "messages": [{"role": "user", "content": "Hi", "tokens": 1}]},
+    )
+
+    assert response.status_code == 200
+    assert llm.calls[0][1] == [ChatMessage(role="user", content="Hi", tokens=1)]
+
+
+def test_chat_accepts_long_saved_replies(use_llm):
+    # A saved reply can be longer than the 4,000 characters a visitor may type.
+    use_llm(FakeLLM())
+    long_reply = "x" * 6000
+
+    response = client.post(
+        "/chat",
+        json={"messages": [
+            {"role": "user", "content": "Tell me everything"},
+            {"role": "assistant", "content": long_reply},
+            {"role": "user", "content": "Thanks"},
+        ]},
+    )
+
+    assert response.status_code == 200
 
 
 def test_chat_rejects_empty_messages(use_llm):

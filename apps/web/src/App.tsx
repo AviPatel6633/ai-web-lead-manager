@@ -6,6 +6,8 @@ const MAX_CHARS = 4000; // matches the AI service limit per message
 export const SLOW_AFTER_MS = 10_000;
 
 export function App() {
+  // The chat the API is keeping for us (D4). Null until the first reply.
+  const [conversationId, setConversationId] = useState<string | null>(null);
   const [messages, setMessages] = useState<ChatMessage[]>([]);
   const [input, setInput] = useState("");
   const [loading, setLoading] = useState(false);
@@ -32,13 +34,16 @@ export function App() {
     setError(null);
     setLoading(true);
     try {
-      const reply = await sendChat(history);
+      const { conversationId: id, reply } = await sendChat(conversationId, text);
+      setConversationId(id);
       setMessages([...history, { role: "assistant", content: reply }]);
     } catch (err) {
-      // Drop the unanswered user turn so the next request still alternates
-      // user/assistant, and put the text back so it can be resent.
+      // Take the unanswered turn off the screen and put the text back. The API
+      // has already saved it (D6): sending it again won't save it twice.
       setMessages(messages);
       setInput(text);
+      if (err instanceof ChatError && err.status === 404) setConversationId(null);
+      else if (err instanceof ChatError && err.conversationId) setConversationId(err.conversationId);
       console.error("Chat request failed:", err instanceof ChatError ? err.detail : err);
       setError(err instanceof ChatError ? err.message : MESSAGES.unknown);
     } finally {

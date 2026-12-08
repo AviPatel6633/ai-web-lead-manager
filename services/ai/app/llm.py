@@ -1,4 +1,5 @@
 import asyncio
+from dataclasses import dataclass
 import logging
 from functools import lru_cache
 import random
@@ -9,7 +10,7 @@ import anthropic
 from anthropic.types.beta import BetaMessage, BetaMessageParam
 
 from app.config import settings
-from app.schemas import ChatMessage
+from app.schemas import ChatMessage, LLMUsage
 
 
 logger = logging.getLogger(__name__)
@@ -62,8 +63,16 @@ class LLMNotConfiguredError(Exception):
     """The LLM provider or API key is missing or rejected."""
 
 
+@dataclass(frozen=True)
+class LLMResult:
+    """What one LLM call returns: the text, and the usage apps/api saves in llm_calls."""
+
+    text: str
+    usage: LLMUsage
+
+
 class LLMClient(Protocol):
-    async def generate(self, system: str, messages: list[ChatMessage], task: str) -> str: ...
+    async def generate(self, system: str, messages: list[ChatMessage], task: str) -> LLMResult: ...
 
 
 def to_claude_messages(messages: list[ChatMessage]) -> list[BetaMessageParam]:
@@ -114,7 +123,7 @@ class ClaudeClient:
                 )
                 await asyncio.sleep(delay)
 
-    async def generate(self, system: str, messages: list[ChatMessage], task: str) -> str:
+    async def generate(self, system: str, messages: list[ChatMessage], task: str) -> LLMResult:
         task = task or "unknown"
         fallback_options = {}
         model = model_for_task(task)
@@ -164,7 +173,17 @@ class ClaudeClient:
             time_taken,
             cost_text,
         )
-        return reply_text(response)
+        usage = LLMUsage(
+            task=task,
+            model=model,
+            input_tokens=input_tokens,
+            output_tokens=output_tokens,
+            # No price for this model: estimate_cost already logged a warning, and
+            # the call is saved with cost 0 rather than not at all.
+            cost_usd=cost if cost is not None else 0.0,
+            latency_ms=round(time_taken),
+        )
+        return LLMResult(text=reply_text(response), usage=usage)
 
 
 @lru_cache

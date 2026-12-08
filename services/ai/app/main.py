@@ -44,5 +44,5 @@ async def chat(
     request: ChatRequest,
     llm: Annotated[LLMClient, Depends(get_llm_client)],
 ) -> ChatResponse:
-    reply = await llm.generate(SYSTEM_PROMPT, request.messages, task="chat")
-    return ChatResponse(reply=reply)
+    result = await llm.generate(SYSTEM_PROMPT, request.messages, task="chat")
+    return ChatResponse(reply=result.text, usage=[result.usage])
