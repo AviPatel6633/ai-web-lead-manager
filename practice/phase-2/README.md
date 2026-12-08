@@ -1,5 +1,7 @@
 # Phase 2 practice packs
 
+**New here? Start with [instructions.md](../../instructions.md)**: the whole of Phase 2 as small study sessions, in order.
+
 Every Phase 2 step, set up so you can study and practise it from any browser that opens GitHub, and write your answers in any plain text editor (Notepad is fine). Nothing in this folder needs the project running.
 
 Phase 2 goal: chats are saved, the model remembers earlier messages within a token budget, and tests run on every push.

@@ -20,6 +20,8 @@ docs/         Roadmap, learning path, design docs, session plans
 practice/     Practice packs and notes for each phase
 ```
 
+Studying Phase 2? Start with [instructions.md](instructions.md).
+
 Request flow: `web (5173) → api (4000) → ai (8000) → Claude`. Only `services/ai` holds the LLM API key; the browser never talks to Claude directly.
 
 ## Requirements
