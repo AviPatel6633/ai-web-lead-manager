@@ -335,3 +335,10 @@ describe("seed data", () => {
     }
   });
 });
+
+describe("dev chat page in production", () => {
+  it("is switched off with DEV_CHAT=false", async () => {
+    const { app } = makeApp(fakeAi(), { devChat: false });
+    expect((await request(app).post("/api/chat").send({ message: "hi" })).status).toBe(404);
+  });
+});

@@ -37,6 +37,8 @@ export interface Config {
   smtp?: { host: string; port: number; secure: boolean; user: string; pass: string; from: string };
   // The public address of this server, used for links in alert emails.
   publicUrl?: string;
+  // The dev chat page's /api/chat (no client, no budget). Off in production.
+  devChat?: boolean;
 }
 
 function readNumber(name: string, fallback: number): number {
@@ -111,5 +113,6 @@ export function loadConfig(): Config {
     },
     smtp: readSmtp(),
     publicUrl: process.env.PUBLIC_URL ? readUrl("PUBLIC_URL", "") : undefined,
+    devChat: process.env.DEV_CHAT !== "false",
   };
 }

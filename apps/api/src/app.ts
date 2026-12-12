@@ -7,6 +7,7 @@ import { createAlerter, type Alerter } from "./alerts/send.js";
 import { chatRouter } from "./chat/routes.js";
 import type { Config } from "./config.js";
 import type { Pool } from "./db/pool.js";
+import { RateLimiter } from "./http/rateLimit.js";
 import { LeadWorker } from "./leads/worker.js";
 import { widgetRouter } from "./widget/routes.js";
 
@@ -37,7 +38,18 @@ export function createApp({ config, db, fetch: fetchFn = fetch, alerter }: AppDe
   });
 
   // The dev chat page: POST /api/chat and GET /api/conversations/:id/messages.
-  app.use("/api", chatRouter(chatDeps));
+  // It has no client and so no budget: switched off in production (DEV_CHAT=false),
+  // and rate-limited per IP like the widget.
+  if (config.devChat !== false) {
+    const devLimit = new RateLimiter(config.rateLimitPerIp?.max ?? 30, config.rateLimitPerIp?.windowMs ?? 600_000);
+    app.post("/api/chat", (req: Request, res: Response, next: NextFunction) => {
+      const r = devLimit.hit(req.ip ?? "unknown");
+      if (r.ok) return next();
+      res.set("retry-after", String(r.retryAfter));
+      res.status(429).json({ detail: "Too many messages, please wait a little" });
+    });
+    app.use("/api", chatRouter(chatDeps));
+  }
   // The embeddable widget, per client site key.
   app.use("/api", widgetRouter(chatDeps));
   // The admin page's API.
@@ -58,6 +70,8 @@ export function createApp({ config, db, fetch: fetchFn = fetch, alerter }: AppDe
         res.set({ "access-control-allow-origin": "*", "cache-control": "public, max-age=300" });
         next();
       });
+      // Without the dev chat, the home page is the demo index.
+      if (config.devChat === false) app.get("/", (_req, res) => res.redirect("/demo/"));
       app.get(["/admin", "/admin/"], (_req, res) => res.sendFile(resolve(dir, "admin.html")));
       app.get(["/demo", "/demo/"], (_req, res) => res.sendFile(resolve(dir, "demo/index.html")));
       app.use(express.static(dir, { extensions: ["html"], index: "index.html" }));

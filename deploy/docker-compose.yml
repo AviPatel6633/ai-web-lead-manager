@@ -45,6 +45,7 @@ services:
       ADMIN_TOKEN: ${ADMIN_TOKEN:?set ADMIN_TOKEN in deploy/.env}
       PUBLIC_URL: https://${DOMAIN:?set DOMAIN in deploy/.env}
       TRUST_PROXY: "true"
+      DEV_CHAT: "false"
       SMTP_HOST: ${SMTP_HOST:-}
       SMTP_PORT: ${SMTP_PORT:-587}
       SMTP_SECURE: ${SMTP_SECURE:-false}
