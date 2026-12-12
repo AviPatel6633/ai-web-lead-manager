@@ -1,4 +1,5 @@
 import asyncio
+from dataclasses import dataclass
 import logging
 from functools import lru_cache
 import random
@@ -9,13 +10,14 @@ import anthropic
 from anthropic.types.beta import BetaMessage, BetaMessageParam
 
 from app.config import settings
-from app.schemas import ChatMessage
+from app.schemas import ChatMessage, LLMUsage
 
 
 logger = logging.getLogger(__name__)
 
 
-PRICES_PER_MTOK = {"claude-haiku-5-5": {"input": 0.1, "output": 0.5}}  # in USD per 1M tokens
+# In USD per 1M tokens. Check https://docs.anthropic.com pricing before changing models.
+PRICES_PER_MTOK = {"claude-haiku-5-5": {"input": 0.1, "output": 0.5}}
 
 
 def estimate_cost(model: str, input_tokens: int, output_tokens: int) -> float | None:
@@ -62,8 +64,22 @@ class LLMNotConfiguredError(Exception):
     """The LLM provider or API key is missing or rejected."""
 
 
+@dataclass(frozen=True)
+class LLMResult:
+    """What one LLM call returns: the text, and the usage apps/api saves in llm_calls."""
+
+    text: str
+    usage: LLMUsage
+
+
 class LLMClient(Protocol):
-    async def generate(self, system: str, messages: list[ChatMessage], task: str) -> str: ...
+    async def generate(
+        self, system: str, messages: list[ChatMessage], task: str, max_tokens: int | None = None
+    ) -> LLMResult: ...
+
+    async def generate_tool_call(
+        self, system: str, messages: list[ChatMessage], tool: dict, task: str, max_tokens: int | None = None
+    ) -> tuple[dict, LLMUsage]: ...
 
 
 def to_claude_messages(messages: list[ChatMessage]) -> list[BetaMessageParam]:
@@ -114,7 +130,40 @@ class ClaudeClient:
                 )
                 await asyncio.sleep(delay)
 
-    async def generate(self, system: str, messages: list[ChatMessage], task: str) -> str:
+    async def generate(
+        self, system: str, messages: list[ChatMessage], task: str, max_tokens: int | None = None
+    ) -> LLMResult:
+        """One LLM call. `max_tokens` caps this call's output (default LLM_MAX_TOKENS)."""
+        response, usage = await self._call(
+            system,
+            messages,
+            task,
+            max_tokens,
+            # Chat replies are short; low effort keeps them fast and cheap.
+            output_config={"effort": "low"},
+        )
+        return LLMResult(text=reply_text(response), usage=usage)
+
+    async def generate_tool_call(
+        self, system: str, messages: list[ChatMessage], tool: dict, task: str, max_tokens: int | None = None
+    ) -> tuple[dict, LLMUsage]:
+        """One call that must answer by filling `tool`; returns the tool's input."""
+        response, usage = await self._call(
+            system,
+            messages,
+            task,
+            max_tokens,
+            tools=[tool],
+            tool_choice={"type": "tool", "name": tool["name"]},
+        )
+        for block in response.content:
+            if block.type == "tool_use" and block.name == tool["name"]:
+                return dict(block.input), usage
+        raise LLMError(f"Claude did not call {tool['name']} (stop_reason={response.stop_reason})")
+
+    async def _call(
+        self, system: str, messages: list[ChatMessage], task: str, max_tokens: int | None, **extra
+    ) -> tuple[BetaMessage, LLMUsage]:
         task = task or "unknown"
         fallback_options = {}
         model = model_for_task(task)
@@ -129,11 +178,10 @@ class ClaudeClient:
             response = await self._create_with_retries(
                 task=task,
                 model=model,
-                max_tokens=self._max_tokens,
+                max_tokens=max_tokens or self._max_tokens,
                 system=system,
                 messages=to_claude_messages(messages),
-                # Chat replies are short; low effort keeps them fast and cheap.
-                output_config={"effort": "low"},
+                **extra,
                 **fallback_options,
             )
         except (anthropic.AuthenticationError, anthropic.PermissionDeniedError) as exc:
@@ -164,7 +212,17 @@ class ClaudeClient:
             time_taken,
             cost_text,
         )
-        return reply_text(response)
+        usage = LLMUsage(
+            task=task,
+            model=model,
+            input_tokens=input_tokens,
+            output_tokens=output_tokens,
+            # No price for this model: estimate_cost already logged a warning, and
+            # the call is saved with cost 0 rather than not at all.
+            cost_usd=cost if cost is not None else 0.0,
+            latency_ms=round(time_taken),
+        )
+        return response, usage
 
 
 @lru_cache

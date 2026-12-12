@@ -1,20 +1,29 @@
 # AIWebLeadManager — Roadmap
 
-**Current phase:** Phase 2 — Conversations persist + dev workflow (Phase 1 done 2026-12-02) · **Next step:** 2.0
-**Last updated:** 2026-12-02
+**Current phase:** Phase 2 — Conversations persist + dev workflow (Phase 1 done 2026-12-02) · **Next step:** 2.5 (I CODE), after reviewing 2.4 and 2.7
+**Last updated:** 2026-12-08
 **Repo:** github.com/AviPatel6633/ai-web-lead-manager (private) · local: `E:\projects\ai-web-lead-manager`
 **Where this file lives:** `docs/Roadmap.md` in the repo (for Claude Code) and `claude/Roadmap.md` in the Claude Project (for chats). Keep both copies the same (Decision #22). Always say where we are with these step numbers (e.g. "Phase 1, step 1.9").
 **Working style:** learning mode v4, three modes (Decision #34, from 2026-12-01). Every remaining step has one mode, and Claude names it at the start of the step: **I CODE** (I write it from hints, never the answer) · **CLAUDE CODES** (Claude writes it, explains it properly and lists the files changed) · **REVIEW ONLY** (Claude writes it; I review a short summary and the diff). Every new concept gets a five-part explanation in every mode, tracked in the concept list (Decision #36). Criteria, examples and the concept list are in Learning-Path.md. Future steps may be prepared ahead only when everything they need is done (Decision #37, see Preparing work ahead)
-**Scope (Decision #16):** every topic an AI Engineer / FDE needs is built inside this project. No separate side-demo repos. Each new technology arrives with a real feature that needs it.
+**Scope (Decision #16):** every Gen AI engineering topic is built inside this project. No separate side-demo repos. Each new technology arrives with a real feature that needs it.
 
 Each phase ends with something working and demo-able, plus a one-page design doc (written before) and a 3–5 minute recorded demo (after). Don't start a phase until the previous one runs end to end.
 
 **Old tags:** finished steps keep the tags they were built under: `[me]` I wrote it · `[cc]` Claude Code wrote it · `[lead]` I led it.
 
 **Milestones**
-- **Interview core** = Phases 1–5 + first deploy (step 4.15). Covers most AI Engineer interview topics with a live demo link.
+- **Core skills** = Phases 1–5 + first deploy (step 4.15). Covers the core Gen AI topics, with a live demo link.
 - **Full product** = Phases 6–11.
-- **FDE proof** = Phase 12 (real pilot customer).
+- **Real customer** = Phase 12 (a pilot business uses it).
+
+## Sellable v1 (built 2026-12-12, branch `project-demo-ready`)
+Built in one go in build mode (Claude writes everything; learning mode paused), taking only what a paying client needs from Phases 2, 4, 6, 7, 8 and 11:
+- Phase 2: 2.5 history budget and 2.6 rolling summary done (Claude wrote them). 2.9 SQL practice and 2.10 demo stay open.
+- Phase 4 core: lead schema, extraction by forced tool call, validation against the visitor's text, rule-based score, 10-second summary, background extraction after replies (4.1–4.5, 4.11 in simple form).
+- Phase 6 core: widget by script tag in a Shadow DOM, site keys, public chat endpoint, CORS per website, rate limits (in memory, not Redis), system prompt hardening + injection test set (6.1–6.6).
+- Phase 7/8 light: one admin token instead of logins; per-client prompt settings and monthly budget (7.5, 7.6); lead list with status, conversation viewer, cost per chat (8.1, 8.2).
+- New: email (SMTP) and Google Sheet alerts, CSV export, three labelled demo businesses, Docker + Caddy HTTPS deploy files.
+Not in v1: streaming, RAG over documents, per-user logins and roles, CRM integrations, evals in CI, observability.
 
 ## Preparing work ahead (Decision #37)
 Claude may prepare a future step ahead of time only if every step it needs is done. A step is done when it is ticked here and its code is merged into `main`.
@@ -71,17 +80,17 @@ Learn first: how LLM APIs work · tokens and pricing · prompt basics · keys se
 Goal: chats are saved, the model remembers earlier messages, tests run on every push.
 Learn first: context windows and memory · relational modeling + SQL · Docker basics · CI basics
 
-- [ ] 2.0 **I CODE** Design doc: schema, history strategy, Docker setup
-- [ ] 2.1 **REVIEW ONLY** Docker Desktop + `docker-compose` running PostgreSQL locally
-- [ ] 2.2 **I CODE** Schema for conversations + messages (role, content, tokens, cost, timestamps), room for tenant ids; migrations
-- [ ] 2.3 **CLAUDE CODES** Database access layer in Node (decision recorded)
-- [ ] 2.4 **REVIEW ONLY** Save every message with token counts
-- [ ] 2.5 **I CODE** Token-based history truncation (keep the newest turns that fit a budget)
-- [ ] 2.6 **I CODE** Rolling summarization of long chats (summary + recent turns)
-- [ ] 2.7 **REVIEW ONLY** Conversation list and resume in the page
-- [ ] 2.8 **REVIEW ONLY** GitHub Actions CI: pytest + lint on every push
-- [ ] 2.9 **I CODE** SQL practice: cost per conversation, average turns, longest chats
-- [ ] 2.10 **I CODE** Phase 2 demo recording
+- [x] 2.0 **CLAUDE CODES** (was I CODE; I changed the mode on 2026-12-05 to save time) Design doc: schema, history strategy, Docker setup (`docs/Phase-2-Design.md`, 8107b2b on `session/2026-12-03`, built from my draft 1; Gen AI decisions G1–G4 OK'd 2026-12-05)
+- [x] 2.1 **REVIEW ONLY** Docker Desktop + `docker-compose` running PostgreSQL locally (`docker-compose.yml`, 30e4091 on `session/2026-12-05`; verified in use on 2026-12-05: the 2.2 check and the 2.3 migrations ran on it)
+- [x] 2.2 **CLAUDE CODES** (was I CODE; I changed the mode on 2026-12-05 after the first review) Schema for conversations + messages (role, content, tokens, cost, timestamps), room for tenant ids; migrations (`apps/api/migrations/001_create_chat_tables.sql`: I wrote the three tables, 587ee6b, all 8 checks passed; Claude wrote the review fixes, 51ecda9; 2026-12-05)
+- [x] 2.3 **CLAUDE CODES** Database access layer in Node (decision recorded) (`pg` pool, `withTransaction`, our own migration runner `npm run migrate`, startup check, database tests; D10, D11; efe8bdd on `session/2026-12-05`, 2026-12-05)
+- [ ] 2.4 **REVIEW ONLY** Save every message with token counts (built 2026-12-08, e0a3a5c on `session/2026-12-05`, CI green; left: my review of the diff and a run on my PC)
+- [ ] 2.5 **I CODE** Token-based history truncation (keep the newest turns that fit a budget) (setup ready 2026-12-08: stubs, wiring and `tests/test_history.py`; practice pack in `practice/phase-2/2.5-token-budget/`)
+- [ ] 2.6 **I CODE** Rolling summarization of long chats (summary + recent turns) (setup ready 2026-12-08: stubs, wiring and `tests/test_summary.py`; the summary prompt and its place in the call are a Gen AI decision to confirm first; practice pack in `practice/phase-2/2.6-rolling-summary/`)
+- [ ] 2.7 **REVIEW ONLY** Conversation list and resume in the page (built 2026-12-08 on `session/2026-12-05`, CI green; left: my review of the diff and a run on my PC)
+- [x] 2.8 **REVIEW ONLY** GitHub Actions CI: pytest + lint on every push (`.github/workflows/ci.yml`: ruff + pytest, typecheck + Vitest for both Node apps, web build; 539fa1a on `session/2026-12-03`, green on every push; approved 2026-12-05)
+- [ ] 2.9 **I CODE** SQL practice: cost per conversation, average turns, longest chats (practice data, expected results and an empty answer file ready 2026-12-08 in `practice/phase-2/2.9-sql-practice/`)
+- [ ] 2.10 **I CODE** Phase 2 demo recording (script outline and explain-back questions in `practice/phase-2/2.10-demo/`)
 
 ## Phase 3 — Streaming, reliability & LLM theory
 Goal: replies stream in word by word, and the app survives a provider outage.
@@ -118,7 +127,7 @@ Learn first: structured output, JSON schemas, tool calling · extraction vs clas
 - [ ] 4.12 **CLAUDE CODES** Model routing by task, decided by eval numbers (Decision #7)
 - [ ] 4.13 **CLAUDE CODES** Compare 2–3 providers on the eval set (quality + cost); re-check Decision #10
 - [ ] 4.14 **CLAUDE CODES** Batch API for nightly re-scoring at lower cost
-- [ ] 4.15 **REVIEW ONLY** **First deploy** (Docker images on a simple cloud host) → live demo link for the CV (no deployment learning here; deployment is learned in Phase 11, Decision #33)
+- [ ] 4.15 **REVIEW ONLY** **First deploy** (Docker images on a simple cloud host) → a live demo link (no deployment learning here; deployment is learned in Phase 11, Decision #33)
 - [ ] 4.16 **I CODE** Phase 4 demo
 
 ## Phase 5 — Knowledge base (RAG)
@@ -232,8 +241,8 @@ Learn first: containers and cloud · CI/CD · infrastructure as code · security
 - [ ] 11.8 **I CODE** Data retention, delete path, privacy policy
 - [ ] 11.9 **I CODE** Incident runbook (provider down, cost spike, bad outputs)
 
-## Phase 12 — Pilot customer & FDE practice
-Goal: one real business uses it, and you've done the full forward-deployed loop.
+## Phase 12 — Pilot customer
+Goal: one real business uses it, and you've done the full loop with a customer: discovery, scoping, onboarding, integration and reporting.
 Learn first: discovery calls · scoping and success metrics · stakeholder updates
 
 - [ ] 12.1 **I CODE** Discovery call: their sales process, what a good lead means to them
@@ -242,7 +251,7 @@ Learn first: discovery calls · scoping and success metrics · stakeholder updat
 - [ ] 12.4 **CLAUDE CODES** Integrate with their website and CRM
 - [ ] 12.5 **I CODE** Debug an issue in their code you didn't write
 - [ ] 12.6 **I CODE** Weekly report on lead quality and AI cost
-- [ ] 12.7 **I CODE** Case study + 10-minute portfolio demo
+- [ ] 12.7 **I CODE** Case study + 10-minute demo
 
 ## Dependency map
 **Needs** = the steps whose code, schema or decision a step uses (direct ones only; their own needs come with them). — means nothing unfinished: Phase 1 is done (2026-12-02). Each phase's demo needs the whole phase, and a phase still starts only when the previous one runs end to end.
@@ -256,16 +265,16 @@ Learn first: discovery calls · scoping and success metrics · stakeholder updat
 ### Phase 2
 | Step | Mode | Needs | Note |
 |---|---|---|---|
-| 2.0 | I CODE | — |  |
-| 2.1 | REVIEW ONLY | 2.0 | the design doc settles the Docker setup |
-| 2.2 | I CODE | 2.0, 2.1 |  |
-| 2.3 | CLAUDE CODES | 2.2 |  |
-| 2.4 | REVIEW ONLY | 2.3 |  |
-| 2.5 | I CODE | 2.0, 2.4 | needs the per-message token counts saved in 2.4 |
-| 2.6 | I CODE | 2.5 |  |
-| 2.7 | REVIEW ONLY | 2.4 |  |
-| 2.8 | REVIEW ONLY | — |  |
-| 2.9 | I CODE | 2.4 |  |
+| 2.0 | CLAUDE CODES | — | done 2026-12-05 (was I CODE) |
+| 2.1 | REVIEW ONLY | 2.0 | done 2026-12-05 |
+| 2.2 | CLAUDE CODES | 2.0, 2.1 | done 2026-12-05 (was I CODE) |
+| 2.3 | CLAUDE CODES | 2.2 | done 2026-12-05 |
+| 2.4 | REVIEW ONLY | 2.3 | built 2026-12-08, waiting for my review |
+| 2.5 | I CODE | 2.0, 2.4 | needs the per-message token counts saved in 2.4; setup ready |
+| 2.6 | I CODE | 2.5 | setup ready |
+| 2.7 | REVIEW ONLY | 2.4 | built 2026-12-08, waiting for my review |
+| 2.8 | REVIEW ONLY | — | done 2026-12-05 |
+| 2.9 | I CODE | 2.4 | practice data ready |
 | 2.10 | I CODE | all of Phase 2 |  |
 
 ### Phase 3

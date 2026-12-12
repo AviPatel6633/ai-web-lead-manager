@@ -1,0 +1,28 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="robots" content="noindex" />
+  <title>AI Lead Agent demos</title>
+  <link rel="stylesheet" href="/demo/demo.css" />
+</head>
+<body>
+  <div class="ribbon">These are demo websites for made-up businesses, built to show the AI Lead Agent.</div>
+  <header class="hero" style="background:#0f766e">
+    <h1>An AI assistant that turns website visitors into leads</h1>
+    <p>It answers questions from the business's own FAQ, asks the right questions, and sends the owner a scored lead by email and Google Sheet within a minute.</p>
+    <a class="cta" href="#" onclick="document.querySelector('[data-ai-lead-agent]').shadowRoot.querySelector('.launcher').click();return false;">Try the assistant</a>
+  </header>
+  <section>
+    <div class="cards">
+      <a class="card" href="/demo/law.html"><h3>Immigration law firm (US)</h3>Qualifies visa and green-card enquiries and books consultations.</a>
+      <a class="card" href="/demo/visa.html"><h3>Study-abroad consultants (India)</h3>Captures course, intake, scores and budget for counsellors.</a>
+      <a class="card" href="/demo/dental.html"><h3>Dental practice (UK)</h3>Answers price questions and collects appointment requests.</a>
+      <a class="card" href="/admin"><h3>Admin page</h3>Leads, chats, AI cost, settings and the install snippet.</a>
+    </div>
+  </section>
+  <footer>The assistant on this page uses the "my-studio" client. Rename it in the admin page.</footer>
+  <script src="/widget.js" data-site-key="my-studio" async></script>
+</body>
+</html>

@@ -20,6 +20,25 @@ export interface Config {
   aiServiceUrl: string;
   // Must be longer than the AI service's worst case (timeout x attempts + backoff, ~61 s), Decision #26.
   aiServiceTimeoutMs: number;
+  // PostgreSQL connection string (D10). Required: no default, so a server that forgot
+  // it stops at startup instead of quietly trying localhost.
+  databaseUrl: string;
+  // Everything below is optional, with safe defaults, so tests can leave it out.
+  // Bearer token for /api/admin. Unset = the admin API is switched off.
+  adminToken?: string;
+  // Folder with the built web app (apps/web/dist): widget.js, /admin, /demo.
+  staticDir?: string;
+  // Behind a reverse proxy (Caddy in production), trust X-Forwarded-For for visitor IPs.
+  trustProxy?: boolean;
+  // Rate limits for the public widget (6.5): per visitor IP and per site key.
+  rateLimitPerIp?: { max: number; windowMs: number };
+  rateLimitPerSite?: { max: number; windowMs: number };
+  // Email alerts over SMTP. Unset host = alerts are logged, not sent.
+  smtp?: { host: string; port: number; secure: boolean; user: string; pass: string; from: string };
+  // The public address of this server, used for links in alert emails.
+  publicUrl?: string;
+  // The dev chat page's /api/chat (no client, no budget). Off in production.
+  devChat?: boolean;
 }
 
 function readNumber(name: string, fallback: number): number {
@@ -42,10 +61,58 @@ function readUrl(name: string, fallback: string): string {
   return raw.replace(/\/+$/, "");
 }
 
+export function readDatabaseUrl(name = "DATABASE_URL"): string {
+  const raw = process.env[name];
+  if (!raw) {
+    throw new Error(
+      `${name} is not set. Add it to apps/api/.env (copy the line from .env.example).`,
+    );
+  }
+  const protocol = URL.parse(raw)?.protocol;
+  if (protocol !== "postgres:" && protocol !== "postgresql:") {
+    // Don't echo the value: it holds a password.
+    throw new Error(`${name} must start with postgres:// or postgresql://`);
+  }
+  return raw;
+}
+
+function readSmtp(): Config["smtp"] {
+  const host = process.env.SMTP_HOST;
+  if (!host) return undefined;
+  const user = process.env.SMTP_USER ?? "";
+  return {
+    host,
+    port: readNumber("SMTP_PORT", 587),
+    secure: process.env.SMTP_SECURE === "true",
+    user,
+    pass: process.env.SMTP_PASS ?? "",
+    from: process.env.ALERT_FROM || user,
+  };
+}
+
 export function loadConfig(): Config {
+  const adminToken = process.env.ADMIN_TOKEN || undefined;
+  if (adminToken !== undefined && adminToken.length < 16) {
+    throw new Error("ADMIN_TOKEN must be at least 16 characters (use a long random string)");
+  }
   return {
     port: readNumber("API_PORT", 4000),
     aiServiceUrl: readUrl("AI_SERVICE_URL", "http://localhost:8000"),
     aiServiceTimeoutMs: readNumber("AI_SERVICE_TIMEOUT_MS", 65_000),
+    databaseUrl: readDatabaseUrl(),
+    adminToken,
+    staticDir: process.env.STATIC_DIR || undefined,
+    trustProxy: process.env.TRUST_PROXY === "true",
+    rateLimitPerIp: {
+      max: readNumber("RATE_LIMIT_PER_IP", 30),
+      windowMs: readNumber("RATE_LIMIT_WINDOW_MS", 10 * 60_000),
+    },
+    rateLimitPerSite: {
+      max: readNumber("RATE_LIMIT_PER_SITE", 600),
+      windowMs: 60 * 60_000,
+    },
+    smtp: readSmtp(),
+    publicUrl: process.env.PUBLIC_URL ? readUrl("PUBLIC_URL", "") : undefined,
+    devChat: process.env.DEV_CHAT !== "false",
   };
 }

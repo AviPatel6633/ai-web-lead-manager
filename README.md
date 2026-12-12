@@ -1,127 +1,62 @@
-# AI Web Lead Manager
+# AI Lead Agent (AI Web Lead Manager)
 
-AI-powered lead qualification SaaS: a website chatbot that talks to visitors, qualifies them, and turns conversations into structured lead summaries for sales teams.
+An AI chat assistant that any business can add to its website with one line of code. It answers visitors from the business's own FAQ, asks the questions the business cares about, and turns each conversation into a scored lead that reaches the owner by email and Google Sheet within a minute.
 
-## Status
+**Try it on your PC:** [docs/Demo-Guide.md](docs/Demo-Guide.md) · **Go live on your domain:** [docs/Deploy.md](docs/Deploy.md)
 
-**Phase 1 (local prototype) is done.** You can chat in the browser with an assistant that asks qualifying questions (what you need, budget, timeline, contact details). Replies come from Claude through the three services below. If a service is down or slow, the page shows a friendly message.
+## What it does
 
-**Next (Phase 2):** chats are saved in PostgreSQL so a conversation can be resumed, long chats are trimmed or summarized to fit the model's memory, and tests run on every push.
+| Feature | Where |
+|---|---|
+| Chat widget for any website: one `<script>` tag, Shadow DOM so the site's CSS can't break it, mobile full screen, resumes after a refresh | `apps/web/src/widget/` |
+| Per-client settings without code: name, assistant name, tone, questions, FAQ, next step, colours, privacy note | Admin page → Settings |
+| Answers only from the client's FAQ; says the team will confirm anything else | `services/ai/app/prompts.py` |
+| Lead capture: name, email, phone, company, need, budget, timeline, location, intent and a 10-second summary, through a forced tool call | `services/ai/app/leads.py` |
+| No invented contact details: an email or phone must appear in what the visitor typed | `validate_lead` |
+| Rule-based score 0-100 (same lead, same score) | `score_lead` |
+| Alerts once per lead: email over SMTP and a row in the client's Google Sheet | `apps/api/src/alerts/`, [docs/Google-Sheet-Alerts.md](docs/Google-Sheet-Alerts.md) |
+| Saved chats and every LLM call's tokens and cost; long chats trimmed to a token budget with a rolling summary | `apps/api/src/chat/`, `services/ai/app/history.py`, `summary.py` |
+| Safety: rate limits per visitor and per site, monthly AI budget per client, allowed websites per client (CORS), prompt-injection rules and an attack test set, privacy note in the chat | `apps/api/src/widget/`, `services/ai/evals/` |
+| Admin page: clients, leads with status and CSV export, chat transcripts with lead, alerts and cost, install snippet with live preview | `apps/web/src/admin/` |
+| Three demo businesses, clearly labelled as demos: US immigration law firm, Indian study-abroad consultants, UK dental practice | `apps/web/public/demo/`, `apps/api/src/seed.ts` |
+| Production: Docker images, HTTPS by Caddy, migrations on start | `deploy/`, `*/Dockerfile` |
 
-## Structure
+## How it fits together
 
 ```
-apps/
-  web/        React + TypeScript + Vite   (chat page, later the dashboard)
-  api/        Node.js + Express + TS      (core backend)
-services/
-  ai/         Python + FastAPI            (LLM calls, later extraction and scoring)
-docs/         Roadmap, learning path, architecture notes
+visitor's browser                 your server
+┌────────────────┐   HTTPS   ┌──────────────────────────────────────────────┐
+│ client website │──────────▶│ apps/api (Express, port 4000)                │
+│  + widget.js   │           │  /api/widget/:siteKey/*  chat, config        │
+└────────────────┘           │  /api/admin/*            admin (token)       │
+┌────────────────┐           │  /widget.js /admin /demo static files        │
+│ admin page     │──────────▶│  lead worker → email (SMTP) + Google Sheet   │
+└────────────────┘           └───────┬─────────────────────┬────────────────┘
+                                     │                     │
+                              PostgreSQL            services/ai (FastAPI, 8000)
+                       clients, conversations,      /chat     reply (+ summary)
+                       messages, llm_calls,         /extract  structured lead
+                       leads, alerts                        │
+                                                         Claude API
 ```
 
-Request flow: `web (5173) → api (4000) → ai (8000) → Claude`. Only `services/ai` holds the LLM API key; the browser never talks to Claude directly.
+Only `services/ai` holds the Claude API key. The browser only ever talks to `apps/api`.
 
-## Requirements
+## Repo layout
 
-- Windows with PowerShell (the commands below are PowerShell)
-- Git, Node.js 24 LTS, Python 3.14 (3.11 also works)
-- A Claude API key from the [Claude Console](https://console.anthropic.com/)
-
-## One-time setup
-
-Run these from the repo root (`ai-web-lead-manager`).
-
-**1. AI service** (Python virtualenv + packages + env file):
-
-```powershell
-cd services\ai
-py -3.14 -m venv .venv
-.venv\Scripts\Activate.ps1
-pip install -r requirements-dev.txt
-Copy-Item .env.example .env
-cd ..\..
+```
+apps/web/       widget.js, admin page, demo sites, dev chat page (React + Vite + TS)
+apps/api/       API, database, lead worker, alerts (Node 24 + Express 5 + TS + PostgreSQL)
+services/ai/    LLM calls: chat, summaries, lead extraction, scoring (Python + FastAPI)
+deploy/         production docker compose + Caddy (HTTPS)
+docs/           demo guide, deploy guide, design docs, roadmap and learning notes
+practice/       practice packs from the learning phase
 ```
 
-Open `services\ai\.env` and set `LLM_API_KEY=` to your key. This is the only file that holds the key. There is no `.env` in the repo root.
+## Commands
 
-**2. API:**
+See [CLAUDE.md](CLAUDE.md) for every command (run, test, lint, single test) per service. Tests run in CI on every push.
 
-```powershell
-cd apps\api
-npm install
-Copy-Item .env.example .env
-cd ..\..
-```
+## Learning notes
 
-**3. Web:**
-
-```powershell
-cd apps\web
-npm install
-cd ..\..
-```
-
-The web app works without a `.env`. Copy `apps\web\.env.example` to `.env` only if the API runs on a different port.
-
-## Run it
-
-Open **three terminals**, all starting at the repo root. Start them in this order, from the bottom of the request flow up, so each service is ready before the one that calls it.
-
-**Terminal 1: AI service**
-
-```powershell
-cd services\ai
-.venv\Scripts\Activate.ps1
-uvicorn app.main:app --reload --port 8000
-```
-
-It's up when you see `Uvicorn running on http://127.0.0.1:8000`. Check: http://localhost:8000/health shows `{"status":"ok"}`.
-
-**Terminal 2: API**
-
-```powershell
-cd apps\api
-npm run dev
-```
-
-It's up when you see `API listening on http://localhost:4000 (AI service: http://localhost:8000)`. Check: http://localhost:4000/api/health shows `{"status":"ok"}`.
-
-**Terminal 3: Web**
-
-```powershell
-cd apps\web
-npm run dev
-```
-
-It's up when Vite prints `Local:   http://localhost:5173/`.
-
-## Check it works
-
-1. Open http://localhost:5173.
-2. Type `Hi` and press Enter.
-3. "Thinking…" appears, then the assistant replies within a few seconds, usually asking what you need.
-
-Terminal 1 logs one line per call with the model, tokens, cost and latency.
-
-## Run the tests
-
-None of the tests call Claude or need the other services running.
-
-```powershell
-cd services\ai; .venv\Scripts\Activate.ps1; pytest; cd ..\..
-cd apps\api; npm test; cd ..\..
-cd apps\web; npm test; cd ..\..
-```
-
-## Troubleshooting
-
-| What you see | Cause | Fix |
-|---|---|---|
-| Page: "Our assistant is unavailable right now." | The AI service or the API isn't running, or the key is missing. | Check terminals 1 and 2. If terminal 2 says `AI service returned 503`, terminal 1 will say `LLM_API_KEY is not set` or that the key was rejected: put a valid key in `services\ai\.env` (not the repo root) and restart uvicorn. |
-| Page: "The assistant took too long to answer." | Claude didn't answer within `LLM_TIMEOUT_SECONDS` on any of the 3 attempts. | Try again. If it keeps happening, check `LLM_TIMEOUT_SECONDS` in `services\ai\.env` (default `20`) and your network. |
-| `Activate.ps1 cannot be loaded because running scripts is disabled` | PowerShell blocks scripts by default. | Run `Set-ExecutionPolicy -Scope CurrentUser RemoteSigned` once, then activate again. |
-| `uvicorn` not found, or `No module named 'app'` | Wrong folder or wrong virtualenv. | `cd services\ai` and activate **its** `.venv`. `(Get-Command python).Source` should end in `services\ai\.venv\Scripts\python.exe`. |
-| API exits with `AI_SERVICE_URL must be a full URL` | `AI_SERVICE_URL` in `apps\api\.env` has no `http://`. | Use `AI_SERVICE_URL=http://localhost:8000`. |
-| Port already in use | Another program, or an old copy of the service, holds 8000, 4000 or 5173. | Close the old terminal, or change the port: uvicorn `--port` + `AI_SERVICE_URL` in `apps\api\.env`, or `API_PORT` + `VITE_API_URL` in `apps\web\.env`. |
-
-More commands (single tests, typecheck, build) are in [CLAUDE.md](CLAUDE.md). The build plan is in [docs/Roadmap.md](docs/Roadmap.md).
+This project started as a learning build (see [docs/Roadmap.md](docs/Roadmap.md) and [docs/Learning-Path.md](docs/Learning-Path.md)). The `project-demo-ready` branch finishes the parts a paying client needs; the rest of the roadmap (streaming, RAG over documents, multi-user login, CRM integrations, evals in CI) stays for later.

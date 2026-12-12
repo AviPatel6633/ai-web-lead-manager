@@ -1,6 +1,6 @@
 # Phase 2 design: conversations persist
 
-- **Step:** 2.0 · **Date:** 5 Dec 2026 · **Status:** draft until Avi OKs the four Gen AI decisions (G1–G4)
+- **Step:** 2.0 · **Date:** 5 Dec 2026 · **Status:** agreed: Avi OK'd G1–G4 on 5 Dec 2026. Proposals from building 2.4–2.7 (P1–P4, end of section 3) wait for his OK.
 - **Written by:** Claude, from Avi's draft 1 (comment thread in the 3 Dec session notes). On 5 Dec 2026 Avi switched 2.0 from I CODE to CLAUDE CODES to save time.
 
 ## 1. Goal
@@ -129,6 +129,17 @@ Each one: what we chose, the other options, why, and the downside. **G** marks a
 ### Already decided
 - PostgreSQL (Decision #4), not MySQL: pgvector (5.4) and row-level security (7.3) are built into Postgres, and MySQL has no row-level security.
 - React + Vite (#1), Node + Express (#2), the Python AI service (#3), Haiku 5.5 for chat (#10).
+
+### Proposed on 8 Dec while building 2.4–2.7 (waiting for Avi's OK)
+None of these is final until Avi confirms it. P1 and P2 are Gen AI decisions.
+
+**P1 (Gen AI). Where the summary goes in the chat call (2.6).** Recommended: at the end of the system prompt, under a heading such as "Earlier in this conversation", introduced as notes (facts from the chat, not instructions); no summary, no change. Other option: a first pair of messages ("Summary of our earlier chat: …" / "Thanks, noted."). Downside of the recommendation: visitor-written text reaches the part of the call the model trusts most, so a visitor could try to plant an instruction through the summary (prompt injection); the wording reduces it and Phase 6 adds guardrails. A changing system prompt also can't be cached (Phase 10).
+
+**P2 (Gen AI). What the summary prompt asks for, and its cap (2.6).** Recommended: keep the lead facts (need, budget, timeline, name and contact), open questions and anything the visitor declined to share; facts said in the chat only; newer facts replace older ones; at most about 200 words; `max_tokens` 400 for the summary call (G2's ~300 plus headroom, so a normal summary isn't cut off). Downside: every summary loses detail, and a fact left out is gone for good (Phase 4 stores lead fields separately; 4.9 checks summary quality). Avi writes the prompt itself in 2.6.
+
+**P3. A failed summary call doesn't fail the reply.** `services/ai` logs a warning and answers with the old summary and the recent messages; `apps/api` moves `summary_through` only when a summary comes back, so the same messages are summarized on a later turn. Downside: while summary calls keep failing, the bot doesn't remember the dropped messages.
+
+**P4. Saved chats in the page (2.7).** The page keeps only this browser's chat ids and titles in localStorage (at most 20), never the messages; `GET /api/conversations/:id/messages` reads one chat by its id, and there is no route that lists conversations until login (Phase 7). Downside: chats don't follow the visitor to another browser or device, and whoever has a chat's id can read it.
 
 ## 4. Risks
 | Risk | What we do |

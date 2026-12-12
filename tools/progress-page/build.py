@@ -27,7 +27,10 @@ SHORT = ["Setup", "Prototype", "Memory", "Streaming", "Leads & evals", "RAG", "W
 OLD_TAG = {"me": "You wrote", "cc": "Claude Code", "lead": "You led"}
 SKIP = ("Commit", "Open the second PR", "Merge PR", "Merge the PR")
 GROUPS = [(1, 11, "Talking to the LLM"), (12, 19, "Reliability and errors"), (20, 25, "Python and FastAPI"),
-          (26, 27, "Testing"), (28, 34, "API and web")]
+          (26, 27, "Testing"), (28, 34, "API and web"), (35, 40, "Memory, data and Docker basics"), (41, 43, "CI"),
+          (44, 50, "PostgreSQL in Docker"), (51, 57, "Schema design"), (58, 66, "Database layer and saving chats"),
+          (67, 69, "Saved chats in the page"), (70, 74, "Token budget and summary"), (75, 78, "SQL reports"),
+          (79, 79, "Design docs")]
 EARLY_DIARY = [
     {"date": "2026-10-25", "title": "Phase 0: tools set up, private repo and monorepo skeleton", "points": [], "src": "git history"},
     {"date": "2026-10-27", "title": "Steps 1.1–1.6: FastAPI AI service with a Claude chat endpoint, validation, tests with a fake LLM", "points": [], "src": "git history"},

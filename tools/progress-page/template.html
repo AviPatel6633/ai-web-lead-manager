@@ -206,9 +206,13 @@ document.getElementById('title').textContent = `Phase ${cur.n} is ${curLeft} ste
 const finished = D.today.status === 'finished' || D.today.status === 'none';
 const prevDone = D.current.phase > 0 && D.phases[D.current.phase - 1].steps.filter(s => s.num !== 'W').every(s => s.done);
 const curStep = cur.steps.find(s => s.num === D.current.step);
-const nextUp = finished || !D.today.steps.length
+// Today's plan minus the steps already ticked in the Roadmap.
+const doneNums = new Set(D.phases.flatMap(p => p.steps.filter(s => s.done).map(s => s.num)));
+const todayLeft = D.today.steps.filter(s => !doneNums.has(s.name));
+const joinAnd = xs => xs.length < 2 ? xs.join('') : xs.slice(0, -1).join(', ') + ' and ' + xs[xs.length - 1];
+const nextUp = finished || !todayLeft.length
   ? `step ${D.current.step}${curStep && curStep.mode ? ' (' + curStep.mode + ')' : ''}`
-  : D.today.steps.map(s => s.name === 'walkthrough' ? 'the services/ai walkthrough' : 'step ' + s.name).join(' and ');
+  : joinAnd(todayLeft.map(s => s.name === 'walkthrough' ? 'the services/ai walkthrough' : 'step ' + s.name));
 const justStarted = prevDone && curLeft === cur.steps.filter(s => s.num !== 'W').length;
 document.getElementById('lede').textContent = `${justStarted ? `Phase ${cur.n - 1} is done. ` : ''}${D.stepsDone} of ${D.stepsTotal} Roadmap steps are done. Next up: ${nextUp}.`;
 const figs = [
@@ -222,7 +226,7 @@ document.getElementById('figs').innerHTML = figs.map(([a, b, l]) => `<div><div c
 // route map
 const svg = document.getElementById('routesvg'), box = document.getElementById('route');
 const frac = p => { const c = p.steps.filter(s => s.num !== 'W'); return c.length ? c.filter(s => s.done).length / c.length : 0; };
-const MS = [[1, 5, 'Interview core'], [6, 11, 'Full product'], [12, 12, 'FDE proof']];
+const MS = [[1, 5, 'Core skills'], [6, 11, 'Full product'], [12, 12, 'Real customer']];
 const draw = () => {
   const W = box.clientWidth, n = D.phases.length, ci = D.current.phase;
   const vertical = W < 600;
@@ -324,8 +328,8 @@ hide.addEventListener('change', renderPhases);
 renderPhases();
 
 // concepts
-const statusChip = s => s.startsWith('5-part') ? ['s-five', 'Five-part ' + s.replace(/^5-part,?\s*/, '')] : s.startsWith('Old format') ? ['s-old', 'Explained, ' + s.toLowerCase()] : ['s-not', 'Not yet'];
-document.getElementById('cmeta').textContent = `${explained} of ${D.concepts.length} explained so far. "Old format" means explained before the five-part rule; ask for "redo concept N" to get the five-part version.`;
+const statusChip = s => s.startsWith('5-part') ? ['s-five', 'Five-part ' + s.replace(/^5-part,?\s*/, '')] : s.startsWith('Old format') ? ['s-old', 'Explained, ' + s.toLowerCase()] : s.startsWith('Parts') ? ['s-old', s] : ['s-not', 'Not yet'];
+document.getElementById('cmeta').textContent = `${explained} of ${D.concepts.length} explained so far. "Old format" means explained before the five-part rule; ask for "redo concept N" to get the five-part version. "Parts 1, 2, 4" means the rest comes once your code passes.`;
 const cq = document.getElementById('cq');
 const renderConcepts = () => {
   const q = cq.value.trim().toLowerCase();
