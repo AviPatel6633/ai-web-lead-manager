@@ -1,0 +1,72 @@
+# Production: everything on one small server, HTTPS by Caddy (free Let's Encrypt
+# certificates). Steps in docs/Deploy.md. Run from this folder:
+#   cp .env.example .env    (then fill it in)
+#   docker compose up -d --build
+#   docker compose exec api node dist/seed.js     (demo clients, once)
+services:
+  postgres:
+    image: postgres:18
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: leadmanager
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in deploy/.env}
+      POSTGRES_DB: leadmanager
+    volumes:
+      - pgdata:/var/lib/postgresql
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U leadmanager -d leadmanager"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+    # No ports: only the api container can reach the database.
+
+  ai:
+    build: ../services/ai
+    restart: unless-stopped
+    environment:
+      LLM_PROVIDER: anthropic
+      LLM_API_KEY: ${LLM_API_KEY:?set LLM_API_KEY in deploy/.env}
+      LLM_MODEL: ${LLM_MODEL:-claude-haiku-5-5}
+    # No ports: only the api container calls it.
+
+  api:
+    build:
+      context: ..
+      dockerfile: apps/api/Dockerfile
+    restart: unless-stopped
+    depends_on:
+      postgres:
+        condition: service_healthy
+      ai:
+        condition: service_started
+    environment:
+      DATABASE_URL: postgres://leadmanager:${POSTGRES_PASSWORD}@postgres:5432/leadmanager
+      AI_SERVICE_URL: http://ai:8000
+      ADMIN_TOKEN: ${ADMIN_TOKEN:?set ADMIN_TOKEN in deploy/.env}
+      PUBLIC_URL: https://${DOMAIN:?set DOMAIN in deploy/.env}
+      TRUST_PROXY: "true"
+      SMTP_HOST: ${SMTP_HOST:-}
+      SMTP_PORT: ${SMTP_PORT:-587}
+      SMTP_SECURE: ${SMTP_SECURE:-false}
+      SMTP_USER: ${SMTP_USER:-}
+      SMTP_PASS: ${SMTP_PASS:-}
+      ALERT_FROM: ${ALERT_FROM:-}
+
+  caddy:
+    image: caddy:2
+    restart: unless-stopped
+    depends_on: [api]
+    ports:
+      - "80:80"
+      - "443:443"
+    environment:
+      DOMAIN: ${DOMAIN}
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy_data:/data
+      - caddy_config:/config
+
+volumes:
+  pgdata:
+  caddy_data:
+  caddy_config:

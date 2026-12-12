@@ -16,6 +16,15 @@ Each phase ends with something working and demo-able, plus a one-page design doc
 - **Full product** = Phases 6–11.
 - **Real customer** = Phase 12 (a pilot business uses it).
 
+## Sellable v1 (built 2026-12-12, branch `project-demo-ready`)
+Built in one go in build mode (Claude writes everything; learning mode paused), taking only what a paying client needs from Phases 2, 4, 6, 7, 8 and 11:
+- Phase 2: 2.5 history budget and 2.6 rolling summary done (Claude wrote them). 2.9 SQL practice and 2.10 demo stay open.
+- Phase 4 core: lead schema, extraction by forced tool call, validation against the visitor's text, rule-based score, 10-second summary, background extraction after replies (4.1–4.5, 4.11 in simple form).
+- Phase 6 core: widget by script tag in a Shadow DOM, site keys, public chat endpoint, CORS per website, rate limits (in memory, not Redis), system prompt hardening + injection test set (6.1–6.6).
+- Phase 7/8 light: one admin token instead of logins; per-client prompt settings and monthly budget (7.5, 7.6); lead list with status, conversation viewer, cost per chat (8.1, 8.2).
+- New: email (SMTP) and Google Sheet alerts, CSV export, three labelled demo businesses, Docker + Caddy HTTPS deploy files.
+Not in v1: streaming, RAG over documents, per-user logins and roles, CRM integrations, evals in CI, observability.
+
 ## Preparing work ahead (Decision #37)
 Claude may prepare a future step ahead of time only if every step it needs is done. A step is done when it is ticked here and its code is merged into `main`.
 1. Check the dependency map (end of this file) before preparing anything.

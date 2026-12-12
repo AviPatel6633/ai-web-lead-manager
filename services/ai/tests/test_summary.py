@@ -1,12 +1,4 @@
-"""Tests for step 2.6 (I CODE): app/summary.py and SUMMARY_PROMPT in app/prompts.py.
-
-They are marked "expected to fail" so CI stays green until you write the code.
-Do 2.5 first. Delete the `pytestmark` line when you start, then run:
-
-    pytest tests/test_summary.py
-
-Task, rules and hints: practice/phase-2/2.6-rolling-summary/README.md
-"""
+"""Tests for step 2.6: app/summary.py and SUMMARY_PROMPT (the rolling summary)."""
 
 import asyncio
 

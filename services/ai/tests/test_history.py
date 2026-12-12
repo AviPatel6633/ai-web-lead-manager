@@ -1,12 +1,4 @@
-"""Tests for step 2.5 (I CODE): app/history.py.
-
-They are marked "expected to fail" so CI stays green until you write the code.
-Delete the `pytestmark` line when you start, then run:
-
-    pytest tests/test_history.py
-
-Task, rules and hints: practice/phase-2/2.5-token-budget/README.md
-"""
+"""Tests for step 2.5: app/history.py (keeping the history inside the token budget)."""
 
 import pytest
 from fastapi.testclient import TestClient

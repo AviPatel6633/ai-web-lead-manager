@@ -2,6 +2,12 @@
 
 This file provides guidance to Claude Code (claude.ai/code) when working with code in this repository.
 
+## Build mode (from 2026-12-12)
+
+Learning mode is paused: Claude writes all remaining code, including steps that
+were I CODE, on branches with pull requests that I review. Never push to or
+merge `main`. The learning rules below apply again only when I say so.
+
 ## How to work with me (learning mode v4, from 2026-12-01)
 
 Full rules: "Learning mode v4" in docs/Learning-Path.md. Read it and
@@ -34,7 +40,11 @@ AI Web Lead Manager: a lead qualification SaaS. A chatbot on a website talks to 
 
 ## Current state
 
-Phase 1 is done (2026-12-02); Phase 2 (saved conversations) is designed in `docs/Phase-2-Design.md`. PostgreSQL 18 runs in Docker (`docker-compose.yml`, step 2.1). `apps/api` connects through `DATABASE_URL` (`src/db/pool.ts`, step 2.3). Since 2.4 the browser sends only `{conversationId?, message}`; `apps/api` saves every message and LLM call (`src/chat/`), sends the AI service `{summary, messages}` and saves its `{reply, usage, summary}`. 2.7 added `GET /api/conversations/:id/messages` and the page keeps this browser's chat ids in localStorage (`apps/web/src/storage.ts`). In `services/ai`, `main.py` fits the history into `HISTORY_TOKEN_BUDGET` (`app/history.py`, 2.5) and folds what's left out into a rolling summary (`app/summary.py`, 2.6); both are stubs until Avi writes them, and their tests (`tests/test_history.py`, `tests/test_summary.py`) are marked xfail until he starts. SQL migrations go in `apps/api/migrations/` (numbered `NNN_name.sql`, no BEGIN/COMMIT inside, never edited after they ran); `npm run migrate` runs them (`src/db/migrations.ts`, our own runner, recorded in `schema_migrations`), and the API refuses to start while one is pending (D11). `services/ai` has a FastAPI skeleton. `apps/api` has an Express 5 + TypeScript scaffold that proxies `/api/chat` to the AI service. `apps/web` has a React 19 + Vite + TypeScript chat page; in dev, Vite proxies `/api` to `apps/api` (target `VITE_API_URL`, default `http://localhost:4000`), so no CORS is needed. When a service gets new tooling (`package.json`, `pyproject.toml`, etc.), add its real commands to this file, including how to run a single test.
+Sellable v1 is built (branch `project-demo-ready`, 2026-12-12): an embeddable widget per client, lead extraction and scoring, email and Google Sheet alerts, an admin page, three demo businesses, rate limits and a monthly AI budget per client, and Docker files for production. `README.md` describes the features; `docs/Demo-Guide.md` is the local run-through; `docs/Deploy.md` covers HTTPS on a domain.
+
+- `services/ai`: `/chat` builds the system prompt from the client profile apps/api sends (`app/prompts.py` `build_system_prompt`, FAQ in `<faq>` tags, safety rules last), fits history into `HISTORY_TOKEN_BUDGET` (`app/history.py`) and folds older turns into a rolling summary (`app/summary.py`). `/extract` turns a conversation into a lead with a forced tool call (`app/leads.py`): contact details must appear in the visitor's own text, and the score is rule-based. `evals/` holds prompt-injection attacks to run against the real model.
+- `apps/api`: migrations `001` (chat tables) and `002` (clients, leads, alerts). `src/chat/service.ts` runs one chat turn for both the dev page (`/api/chat`, no client) and the widget (`/api/widget/:siteKey/*`, `src/widget/routes.ts`: CORS per client, in-memory rate limits, budget check). After each reply `src/leads/worker.ts` calls `/extract` in the background, upserts the lead and sends alerts once (`src/alerts/send.ts`: SMTP via nodemailer, Google Apps Script webhook). `src/admin/routes.ts` is the admin API behind `ADMIN_TOKEN`. With `STATIC_DIR` set, the API also serves `apps/web/dist` (`/widget.js`, `/admin`, `/demo`). `npm run seed` adds the demo clients.
+- `apps/web`: `index.html` is the dev chat page, `admin.html` the admin page (`src/admin/`), `src/widget/` the widget (built separately by `vite.widget.config.ts` into `dist/widget.js`), `public/demo/` the demo sites.
 
 A copy of the roadmap is in `docs/Roadmap.md`; the decision log (Decisions.md) lives only in the Claude project. `docs/` is also for architecture notes, API contracts and decision records as they're written.
 
@@ -88,7 +98,7 @@ pytest tests/test_health.py::test_health_returns_ok
 ruff check .
 ```
 
-For 2.5 and 2.6, delete the `pytestmark` line at the top of the test file first, then run `pytest tests/test_history.py` or `pytest tests/test_summary.py`.
+`python -m evals.run_injection_evals` runs the prompt-injection attacks against the real model (needs `LLM_API_KEY`).
 
 The first runs the dev server, the second runs all tests, the third runs a single test, the fourth lints (rules in `pyproject.toml`; `ruff check . --fix` fixes what it can).
 
@@ -96,15 +106,17 @@ API (run from `apps\api`; first time: `npm install`):
 
 ```cmd
 npm run migrate
+npm run seed
 npm run dev
 npm test
 npx vitest run tests/chat.test.ts -t "returns 504"
+npx vitest run tests/sellable.test.ts -t "rate-limits"
 npx vitest run tests/db/migrations.test.ts
 npm run typecheck
 npm run build
 ```
 
-`npm run migrate` runs pending migrations on `DATABASE_URL`. `npm run dev` watches and reloads `src/server.ts` on port 4000; it stops at startup if the database is unreachable or a migration is pending. `npm test` runs all tests (Vitest + supertest, with a fake `fetch` so no AI service is needed); the tests in `tests/db/` and `tests/chat.test.ts` need PostgreSQL running and each file works in its own throwaway database `leadmanager_test_<name>` (set `TEST_DATABASE_URL` to use another server). Run Vitest from PowerShell or cmd: from Git Bash on `/e/...` it can see the drive as both `e:` and `E:` and fail with "Vitest failed to find the runner". The third command runs a single test by name. `npm run build` compiles to `dist/` and `npm start` runs it.
+`npm run migrate` runs pending migrations on `DATABASE_URL`; `npm run seed` adds the demo clients (safe to repeat). `npm run dev` watches and reloads `src/server.ts` on port 4000; it stops at startup if the database is unreachable or a migration is pending. `npm test` runs all tests (Vitest + supertest, with a fake `fetch` so no AI service is needed); the tests in `tests/db/` and `tests/chat.test.ts` need PostgreSQL running and each file works in its own throwaway database `leadmanager_test_<name>` (set `TEST_DATABASE_URL` to use another server). Run Vitest from PowerShell or cmd: from Git Bash on `/e/...` it can see the drive as both `e:` and `E:` and fail with "Vitest failed to find the runner". The third command runs a single test by name. `npm run build` compiles to `dist/` and `npm start` runs it.
 
 Web (run from `apps\web`; first time: `npm install`):
 
@@ -116,7 +128,9 @@ npm run typecheck
 npm run build
 ```
 
-`npm run dev` serves the chat page on http://localhost:5173 (needs the API and AI service running for real replies). `npm test` runs Vitest + Testing Library in jsdom with a stubbed `fetch`. `npm run build` typechecks and writes `dist/`.
+`npm run dev` serves the dev chat page on http://localhost:5173 and the admin page on http://localhost:5173/admin.html (needs the API and AI service running). `npm test` runs Vitest + Testing Library in jsdom with a stubbed `fetch`. `npm run build` typechecks and writes `dist/` (pages, demo sites and `widget.js`); `npm run build:widget` rebuilds only the widget. The demo sites need `widget.js`, so test them through the API on http://localhost:4000/demo after a build.
+
+Production (from `deploy/`, on the server): `docker compose up -d --build`, then `docker compose exec api node dist/seed.js` once. Details in `docs/Deploy.md`.
 
 Database (run from the repo root; needs Docker Desktop running):
 
