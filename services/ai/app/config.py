@@ -22,7 +22,7 @@ class Settings(BaseSettings):
     llm_timeout_seconds: float = Field(default=20.0, gt=0)
     llm_max_attempts: int = Field(default=3, ge=1)
     llm_models_by_task: dict[str, str] = Field(
-        default_factory=lambda: {"chat": "claude-haiku-5-5", "summary": "claude-haiku-5-5"}
+        default_factory=lambda: {"chat": "claude-haiku-5-5", "summary": "claude-haiku-5-5", "extraction": "claude-haiku-5-5"}
     )
     # G1: the summary plus the recent messages sent to the LLM, in tokens
     # (the system prompt comes on top). Step 2.5 keeps the history inside it.

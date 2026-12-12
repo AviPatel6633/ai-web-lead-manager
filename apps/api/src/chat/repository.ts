@@ -10,13 +10,26 @@ import { estimateTokens, type SavedMessage } from "./history.js";
 // inside withTransaction.
 type Db = Pool | PoolClient;
 
-export async function createConversation(db: Db): Promise<string> {
-  const res = await db.query<{ id: string }>("insert into conversations default values returning id");
+// clientId null = the dev chat page; otherwise the client whose widget started it.
+export async function createConversation(
+  db: Db,
+  clientId: string | null = null,
+  pageUrl: string | null = null,
+): Promise<string> {
+  const res = await db.query<{ id: string }>(
+    "insert into conversations (client_id, page_url) values ($1, $2) returning id",
+    [clientId, pageUrl],
+  );
   return res.rows[0]!.id;
 }
 
-export async function conversationExists(db: Db, id: string): Promise<boolean> {
-  const res = await db.query("select 1 from conversations where id = $1", [id]);
+// True if the conversation exists AND belongs to this client (or, for null, to
+// the dev page). One client's widget can never open another client's chat.
+export async function conversationExists(db: Db, id: string, clientId: string | null = null): Promise<boolean> {
+  const res = await db.query(
+    "select 1 from conversations where id = $1 and client_id is not distinct from $2::uuid",
+    [id, clientId],
+  );
   return res.rowCount === 1;
 }
 
@@ -130,8 +143,12 @@ export interface ShownMessage {
 }
 
 // Every message of a conversation, oldest first, or null if it doesn't exist.
-export async function listMessages(db: Db, conversationId: string): Promise<ShownMessage[] | null> {
-  if (!(await conversationExists(db, conversationId))) return null;
+export async function listMessages(
+  db: Db,
+  conversationId: string,
+  clientId: string | null = null,
+): Promise<ShownMessage[] | null> {
+  if (!(await conversationExists(db, conversationId, clientId))) return null;
   const res = await db.query<{ role: "user" | "assistant"; content: string; created_at: Date }>(
     "select role, content, created_at from messages where conversation_id = $1 order by id",
     [conversationId],

@@ -28,7 +28,9 @@ async function tables(): Promise<string[]> {
 describe("the repo's migrations", () => {
   it("run on an empty database, once", async () => {
     expect(await runMigrations(pool)).toContain("001_create_chat_tables.sql");
-    expect(await tables()).toEqual(["conversations", "llm_calls", "messages", "schema_migrations"]);
+    expect(await tables()).toEqual([
+      "alerts", "clients", "conversations", "leads", "llm_calls", "messages", "schema_migrations",
+    ]);
     expect((await migrationStatus(pool)).pending).toEqual([]);
 
     // A second run finds nothing to do.

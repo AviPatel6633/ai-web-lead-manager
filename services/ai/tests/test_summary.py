@@ -20,7 +20,6 @@ from app.prompts import SUMMARY_PROMPT, SYSTEM_PROMPT
 from app.schemas import ChatMessage, LLMUsage
 from app.summary import summarize, system_prompt_with_summary
 
-pytestmark = pytest.mark.xfail(reason="Step 2.6 is I CODE: delete this line when you start", strict=False)
 
 NEW_SUMMARY = "Visitor: Asha. Needs a shop website, budget about 2 lakh, wants it by March."
 

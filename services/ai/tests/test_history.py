@@ -17,7 +17,6 @@ from app.llm import LLMResult, get_llm_client
 from app.main import app
 from app.schemas import ChatMessage, LLMUsage
 
-pytestmark = pytest.mark.xfail(reason="Step 2.5 is I CODE: delete this line when you start", strict=False)
 
 
 def turns(*sizes: int | None, contents: list[str] | None = None) -> list[ChatMessage]:

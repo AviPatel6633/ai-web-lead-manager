@@ -16,7 +16,8 @@ from app.schemas import ChatMessage, LLMUsage
 logger = logging.getLogger(__name__)
 
 
-PRICES_PER_MTOK = {"claude-haiku-5-5": {"input": 0.1, "output": 0.5}}  # in USD per 1M tokens
+# In USD per 1M tokens. Check https://docs.anthropic.com pricing before changing models.
+PRICES_PER_MTOK = {"claude-haiku-5-5": {"input": 0.1, "output": 0.5}}
 
 
 def estimate_cost(model: str, input_tokens: int, output_tokens: int) -> float | None:
@@ -76,6 +77,10 @@ class LLMClient(Protocol):
         self, system: str, messages: list[ChatMessage], task: str, max_tokens: int | None = None
     ) -> LLMResult: ...
 
+    async def generate_tool_call(
+        self, system: str, messages: list[ChatMessage], tool: dict, task: str, max_tokens: int | None = None
+    ) -> tuple[dict, LLMUsage]: ...
+
 
 def to_claude_messages(messages: list[ChatMessage]) -> list[BetaMessageParam]:
     return [{"role": message.role, "content": message.content} for message in messages]
@@ -129,6 +134,36 @@ class ClaudeClient:
         self, system: str, messages: list[ChatMessage], task: str, max_tokens: int | None = None
     ) -> LLMResult:
         """One LLM call. `max_tokens` caps this call's output (default LLM_MAX_TOKENS)."""
+        response, usage = await self._call(
+            system,
+            messages,
+            task,
+            max_tokens,
+            # Chat replies are short; low effort keeps them fast and cheap.
+            output_config={"effort": "low"},
+        )
+        return LLMResult(text=reply_text(response), usage=usage)
+
+    async def generate_tool_call(
+        self, system: str, messages: list[ChatMessage], tool: dict, task: str, max_tokens: int | None = None
+    ) -> tuple[dict, LLMUsage]:
+        """One call that must answer by filling `tool`; returns the tool's input."""
+        response, usage = await self._call(
+            system,
+            messages,
+            task,
+            max_tokens,
+            tools=[tool],
+            tool_choice={"type": "tool", "name": tool["name"]},
+        )
+        for block in response.content:
+            if block.type == "tool_use" and block.name == tool["name"]:
+                return dict(block.input), usage
+        raise LLMError(f"Claude did not call {tool['name']} (stop_reason={response.stop_reason})")
+
+    async def _call(
+        self, system: str, messages: list[ChatMessage], task: str, max_tokens: int | None, **extra
+    ) -> tuple[BetaMessage, LLMUsage]:
         task = task or "unknown"
         fallback_options = {}
         model = model_for_task(task)
@@ -146,8 +181,7 @@ class ClaudeClient:
                 max_tokens=max_tokens or self._max_tokens,
                 system=system,
                 messages=to_claude_messages(messages),
-                # Chat replies are short; low effort keeps them fast and cheap.
-                output_config={"effort": "low"},
+                **extra,
                 **fallback_options,
             )
         except (anthropic.AuthenticationError, anthropic.PermissionDeniedError) as exc:
@@ -188,7 +222,7 @@ class ClaudeClient:
             cost_usd=cost if cost is not None else 0.0,
             latency_ms=round(time_taken),
         )
-        return LLMResult(text=reply_text(response), usage=usage)
+        return response, usage
 
 
 @lru_cache

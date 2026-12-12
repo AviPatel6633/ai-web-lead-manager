@@ -7,7 +7,9 @@ from fastapi.responses import JSONResponse
 from app.config import settings
 from app.history import fit_history
 from app.llm import LLMClient, LLMError, LLMNotConfiguredError, LLMTimeoutError, get_llm_client
-from app.schemas import ChatRequest, ChatResponse, LLMUsage, SummaryUpdate
+from app.leads import extract_lead
+from app.prompts import build_system_prompt
+from app.schemas import ChatRequestWithClient, ChatResponse, ExtractRequest, ExtractResponse, LLMUsage, SummaryUpdate
 from app.summary import summarize, system_prompt_with_summary
 
 # Uvicorn only sets up its own loggers; this gives our app.* loggers output too.
@@ -43,7 +45,7 @@ def health() -> dict[str, str]:
 
 @app.post("/chat")
 async def chat(
-    request: ChatRequest,
+    request: ChatRequestWithClient,
     llm: Annotated[LLMClient, Depends(get_llm_client)],
 ) -> ChatResponse:
     # D7: keep the history inside the budget (2.5), and fold what's left out
@@ -71,6 +73,17 @@ async def chat(
             summary = result.text
             summary_update = SummaryUpdate(text=result.text, covers=len(fitted.dropped))
 
-    reply = await llm.generate(system_prompt_with_summary(summary), fitted.kept, task="chat")
+    system = system_prompt_with_summary(summary, build_system_prompt(request.client))
+    reply = await llm.generate(system, fitted.kept, task="chat")
     usage.append(reply.usage)
     return ChatResponse(reply=reply.text, usage=usage, summary=summary_update)
+
+
+@app.post("/extract")
+async def extract(
+    request: ExtractRequest,
+    llm: Annotated[LLMClient, Depends(get_llm_client)],
+) -> ExtractResponse:
+    """Turn a conversation into a structured, scored lead (Phase 4 core)."""
+    lead, usage = await extract_lead(llm, request.client, request.summary, request.messages)
+    return ExtractResponse(lead=lead, usage=usage)

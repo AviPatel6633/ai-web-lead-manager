@@ -1,8 +1,9 @@
 """Keeping the history inside the token budget (step 2.5, D7, G1, G4).
 
-Step 2.5 is I CODE: Avi writes the three functions below. Until then the stubs
-keep the app working: nothing is dropped. The task, rules and hints are in
-practice/phase-2/2.5-token-budget/, and the tests are in tests/test_history.py.
+Walk back from the newest message, adding sizes until the next message would
+go over the budget (the summary counts too). The newest message is always
+kept, the kept part always starts with a visitor message, and nothing older
+than a message that didn't fit is kept (no holes). Tests: tests/test_history.py.
 """
 
 from dataclasses import dataclass
@@ -23,17 +24,30 @@ class FittedHistory:
 
 def estimate_tokens(text: str) -> int:
     """G4's estimate for text with no saved count: characters / 4, rounded up."""
-    raise NotImplementedError("Step 2.5: yours to write")
+    return -(-len(text) // 4)
 
 
 def message_tokens(message: ChatMessage) -> int:
     """A message's size: the count apps/api saved, or the estimate if there is none."""
-    raise NotImplementedError("Step 2.5: yours to write")
+    if message.tokens is not None:
+        return message.tokens
+    return estimate_tokens(message.content)
 
 
 def fit_history(summary: str, messages: list[ChatMessage], budget: int) -> FittedHistory:
-    """Keep the newest messages that fit in `budget` tokens, together with the summary.
-
-    Step 2.5: yours to write. The stub keeps everything.
-    """
-    return FittedHistory(kept=list(messages), dropped=[])
+    """Keep the newest messages that fit in `budget` tokens, together with the summary."""
+    if not messages:
+        return FittedHistory(kept=[], dropped=[])
+    used = estimate_tokens(summary)
+    start = len(messages) - 1  # the newest message is always kept
+    used += message_tokens(messages[start])
+    while start > 0:
+        size = message_tokens(messages[start - 1])
+        if used + size > budget:
+            break
+        used += size
+        start -= 1
+    # The chat call must start with the visitor: move forward past replies.
+    while start < len(messages) - 1 and messages[start].role != "user":
+        start += 1
+    return FittedHistory(kept=list(messages[start:]), dropped=list(messages[:start]))
