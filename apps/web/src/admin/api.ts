@@ -6,6 +6,7 @@ export interface ClientSettings {
   tone: string;
   description: string;
   questions: string[];
+  quickReplies: string[];
   faq: string;
   callToAction: string;
   greeting: string;

@@ -383,7 +383,7 @@ type Form = {
   alertEmails: string;
   allowedOrigins: string;
   sheetWebhookUrl: string;
-  settings: ClientSettings & { questionsText: string };
+  settings: ClientSettings & { questionsText: string; quickRepliesText: string };
 };
 
 function toForm(c: Client): Form {
@@ -396,7 +396,11 @@ function toForm(c: Client): Form {
     alertEmails: c.alertEmails.join(", "),
     allowedOrigins: c.allowedOrigins.join("\n"),
     sheetWebhookUrl: c.sheetWebhookUrl ?? "",
-    settings: { ...c.settings, questionsText: c.settings.questions.join("\n") },
+    settings: {
+      ...c.settings,
+      questionsText: c.settings.questions.join("\n"),
+      quickRepliesText: (c.settings.quickReplies ?? []).join("\n"),
+    },
   };
 }
 
@@ -412,7 +416,8 @@ function SettingsTab({ client, onSaved }: { client: Client; onSaved: (c: Client)
     e.preventDefault();
     setMsg(null);
     setError(null);
-    const { questionsText, ...settings } = form.settings;
+    const { questionsText, quickRepliesText, ...settings } = form.settings;
+    const lines = (t: string) => t.split("\n").map((q) => q.trim()).filter(Boolean);
     try {
       const saved = await admin.updateClient(client.id, {
         name: form.name,
@@ -423,7 +428,7 @@ function SettingsTab({ client, onSaved }: { client: Client; onSaved: (c: Client)
         alertEmails: form.alertEmails as unknown as string[],
         allowedOrigins: form.allowedOrigins as unknown as string[],
         sheetWebhookUrl: form.sheetWebhookUrl,
-        settings: { ...settings, questions: questionsText.split("\n").map((q) => q.trim()).filter(Boolean) },
+        settings: { ...settings, questions: lines(questionsText), quickReplies: lines(quickRepliesText) },
       });
       onSaved(saved);
       setForm(toForm(saved));
@@ -469,6 +474,11 @@ function SettingsTab({ client, onSaved }: { client: Client; onSaved: (c: Client)
         <label>
           Questions to ask, one per line, most important first
           <textarea rows={6} value={form.settings.questionsText} onChange={(e) => setS("questionsText", e.target.value)} />
+        </label>
+        <label>
+          Quick replies, one per line (up to 4)
+          <textarea rows={4} value={form.settings.quickRepliesText} onChange={(e) => setS("quickRepliesText", e.target.value)} />
+          <span className="hint">Buttons under the first message, e.g. "How much does it cost?". Short is best (60 characters max).</span>
         </label>
         {text("callToAction", "Next step to suggest", "e.g. book a free 20-minute call")}
         {text("faq", "FAQ: the only facts the assistant may state (prices, hours, services, policies)", undefined, 10)}

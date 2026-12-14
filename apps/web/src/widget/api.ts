@@ -6,6 +6,8 @@ export interface WidgetConfig {
   active: boolean;
   assistantName: string;
   greeting: string;
+  // Missing from servers older than this widget.
+  quickReplies?: string[];
   primaryColor: string;
   launcherText: string;
   privacyNote: string;
