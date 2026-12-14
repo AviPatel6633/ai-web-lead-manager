@@ -7,6 +7,8 @@ export interface ClientSettings {
   tone: string;
   description: string;
   questions: string[];
+  // Starter questions shown as tappable chips under the greeting.
+  quickReplies: string[];
   faq: string;
   callToAction: string;
   greeting: string;
@@ -23,6 +25,7 @@ export const DEFAULT_SETTINGS: ClientSettings = {
   tone: "friendly and professional",
   description: "",
   questions: [],
+  quickReplies: [],
   faq: "",
   callToAction: "",
   greeting: "Hi! How can I help you today?",
@@ -38,6 +41,7 @@ const LIMITS: Record<keyof ClientSettings, number> = {
   tone: 300,
   description: 2_000,
   questions: 300, // per question
+  quickReplies: 60, // per chip
   faq: 30_000,
   callToAction: 500,
   greeting: 500,
@@ -47,6 +51,8 @@ const LIMITS: Record<keyof ClientSettings, number> = {
   privacyUrl: 500,
   fallbackContact: 300,
 };
+
+const LIST_MAX = { questions: 15, quickReplies: 4 } as const;
 
 const COLOR = /^#[0-9a-f]{6}$/i;
 
@@ -62,13 +68,16 @@ export function parseSettings(
   for (const key of Object.keys(DEFAULT_SETTINGS) as (keyof ClientSettings)[]) {
     if (!(key in raw)) continue;
     const value = raw[key];
-    if (key === "questions") {
-      if (!Array.isArray(value) || value.length > 15 || !value.every((q) => typeof q === "string")) {
-        return { error: "settings.questions must be a list of at most 15 texts" };
+    if (key === "questions" || key === "quickReplies") {
+      const max = LIST_MAX[key];
+      if (!Array.isArray(value) || value.length > max || !value.every((q) => typeof q === "string")) {
+        return { error: `settings.${key} must be a list of at most ${max} texts` };
       }
-      const qs = (value as string[]).map((q) => q.trim()).filter(Boolean);
-      if (qs.some((q) => q.length > LIMITS.questions)) return { error: "each question must be at most 300 characters" };
-      out.questions = qs;
+      const items = (value as string[]).map((q) => q.trim()).filter(Boolean);
+      if (items.some((q) => q.length > LIMITS[key])) {
+        return { error: `each item in settings.${key} must be at most ${LIMITS[key]} characters` };
+      }
+      out[key] = items;
       continue;
     }
     if (typeof value !== "string") return { error: `settings.${key} must be text` };
@@ -96,6 +105,7 @@ export function publicSettings(name: string, isDemo: boolean, s: ClientSettings)
     isDemo,
     assistantName: s.assistantName,
     greeting: s.greeting,
+    quickReplies: s.quickReplies,
     primaryColor: s.primaryColor,
     launcherText: s.launcherText,
     privacyNote: s.privacyNote,
