@@ -34,11 +34,15 @@ class LLMUsage(BaseModel):
     """One LLM call: what apps/api saves as a row in llm_calls (D1, D5)."""
 
     task: str
+    # Which provider answered (3.7): anthropic, openai or ollama.
+    provider: str = "anthropic"
     model: str
     input_tokens: int
     output_tokens: int
     cost_usd: float
     latency_ms: int
+    # Streamed calls only (3.6, 10.3): how long until the first token arrived.
+    time_to_first_token_ms: int | None = None
 
 
 class SummaryUpdate(BaseModel):

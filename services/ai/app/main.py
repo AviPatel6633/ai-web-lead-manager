@@ -1,12 +1,24 @@
+import json
 import logging
+from dataclasses import asdict, dataclass
 from typing import Annotated
 
 from fastapi import Depends, FastAPI, Request
-from fastapi.responses import JSONResponse
+from fastapi.responses import JSONResponse, StreamingResponse
 
 from app.config import settings
 from app.history import fit_history
-from app.llm import LLMClient, LLMError, LLMNotConfiguredError, LLMTimeoutError, get_llm_client
+from app.llm import (
+    LLMClient,
+    LLMError,
+    LLMNotConfiguredError,
+    LLMResult,
+    LLMTimeoutError,
+    StreamStart,
+    TextDelta,
+    get_llm_client,
+    stream_or_generate,
+)
 from app.schemas import ChatRequest, ChatResponse, LLMUsage, SummaryUpdate
 from app.summary import summarize, system_prompt_with_summary
 
@@ -41,11 +53,17 @@ def health() -> dict[str, str]:
     return {"status": "ok"}
 
 
-@app.post("/chat")
-async def chat(
-    request: ChatRequest,
-    llm: Annotated[LLMClient, Depends(get_llm_client)],
-) -> ChatResponse:
+@dataclass
+class PreparedChat:
+    """What a chat turn sends to the LLM after the history budget (2.5, 2.6)."""
+
+    system: str
+    messages: list
+    usage: list[LLMUsage]
+    summary_update: SummaryUpdate | None
+
+
+async def prepare_chat(request: ChatRequest, llm: LLMClient) -> PreparedChat:
     # D7: keep the history inside the budget (2.5), and fold what's left out
     # into the rolling summary (2.6).
     fitted = fit_history(request.summary, request.messages, settings.history_token_budget)
@@ -71,6 +89,63 @@ async def chat(
             summary = result.text
             summary_update = SummaryUpdate(text=result.text, covers=len(fitted.dropped))
 
-    reply = await llm.generate(system_prompt_with_summary(summary), fitted.kept, task="chat")
-    usage.append(reply.usage)
-    return ChatResponse(reply=reply.text, usage=usage, summary=summary_update)
+    return PreparedChat(system_prompt_with_summary(summary), fitted.kept, usage, summary_update)
+
+
+@app.post("/chat")
+async def chat(
+    request: ChatRequest,
+    llm: Annotated[LLMClient, Depends(get_llm_client)],
+) -> ChatResponse:
+    prepared = await prepare_chat(request, llm)
+    reply = await llm.generate(prepared.system, prepared.messages, task="chat")
+    prepared.usage.append(reply.usage)
+    return ChatResponse(reply=reply.text, usage=prepared.usage, summary=prepared.summary_update)
+
+
+def sse(event: str, data: dict) -> str:
+    """One Server-Sent Event (Phase 3, S1)."""
+    return f"event: {event}\ndata: {json.dumps(data, ensure_ascii=False)}\n\n"
+
+
+def error_event(exc: Exception) -> str:
+    """The same meanings as /chat's 503 / 504 / 502, as an event (S3)."""
+    if isinstance(exc, LLMNotConfiguredError):
+        logger.error("LLM not configured: %s", exc)
+        return sse("error", {"status": 503, "detail": "LLM is not configured"})
+    if isinstance(exc, LLMTimeoutError):
+        logger.error("LLM stream timed out: %s", exc)
+        return sse("error", {"status": 504, "detail": "LLM request timed out"})
+    logger.error("LLM stream failed: %s", exc)
+    return sse("error", {"status": 502, "detail": "LLM request failed"})
+
+
+@app.post("/chat/stream")
+async def chat_stream(
+    request: ChatRequest,
+    llm: Annotated[LLMClient, Depends(get_llm_client)],
+) -> StreamingResponse:
+    """The reply as Server-Sent Events: start, delta..., done (or error). Step 3.3."""
+    prepared = await prepare_chat(request, llm)
+
+    async def events():
+        try:
+            async for event in stream_or_generate(llm, prepared.system, prepared.messages, "chat"):
+                if isinstance(event, StreamStart):
+                    yield sse("start", asdict(event))
+                elif isinstance(event, TextDelta):
+                    yield sse("delta", {"text": event.text})
+                elif isinstance(event, LLMResult):
+                    prepared.usage.append(event.usage)
+                    done = ChatResponse(
+                        reply=event.text, usage=prepared.usage, summary=prepared.summary_update
+                    )
+                    yield sse("done", done.model_dump())
+        except (LLMError, LLMNotConfiguredError) as exc:
+            yield error_event(exc)
+
+    return StreamingResponse(
+        events(),
+        media_type="text/event-stream",
+        headers={"Cache-Control": "no-cache", "X-Accel-Buffering": "no"},
+    )

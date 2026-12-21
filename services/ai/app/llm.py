@@ -1,4 +1,5 @@
 import asyncio
+from collections.abc import AsyncIterator
 from dataclasses import dataclass
 import logging
 from functools import lru_cache
@@ -16,22 +17,29 @@ from app.schemas import ChatMessage, LLMUsage
 logger = logging.getLogger(__name__)
 
 
-PRICES_PER_MTOK = {"claude-haiku-5-5": {"input": 0.1, "output": 0.5}}  # in USD per 1M tokens
+# USD per 1M tokens. LLM_PRICES_PER_MTOK in .env adds or overrides entries.
+PRICES_PER_MTOK = {"claude-haiku-5-5": {"input": 0.1, "output": 0.5}}
+
+
+def prices_for(model: str) -> dict[str, float] | None:
+    return settings.llm_prices_per_mtok.get(model) or PRICES_PER_MTOK.get(model)
 
 
 def estimate_cost(model: str, input_tokens: int, output_tokens: int) -> float | None:
-    prices = PRICES_PER_MTOK.get(model)
+    prices = prices_for(model)
     if prices is None:
         logger.warning("No price data for model %s, cannot estimate cost", model)
         return None
     return (input_tokens * prices["input"] + output_tokens * prices["output"]) / 1_000_000
 
 
-def model_for_task(task: str) -> str:
-    model = settings.llm_models_by_task.get(task)
+def model_for_task(task: str, provider: str = "anthropic") -> str:
+    """The model a provider uses for a task, from that provider's task map (Decision #8)."""
+    task_map, default = settings.models_for(provider)
+    model = task_map.get(task)
     if model is None:
-        logger.warning("No model configured for task %r, using %s", task, settings.llm_model)
-        return settings.llm_model
+        logger.warning("No %s model configured for task %r, using %s", provider, task, default)
+        return default
     return model
 
 
@@ -71,10 +79,103 @@ class LLMResult:
     usage: LLMUsage
 
 
+@dataclass(frozen=True)
+class StreamStart:
+    """First event of a stream: who answers, and what the input cost (Phase 3, S4)."""
+
+    provider: str
+    model: str
+    input_tokens: int | None
+    price_input_per_mtok: float | None
+    price_output_per_mtok: float | None
+
+
+@dataclass(frozen=True)
+class TextDelta:
+    """A piece of the reply, sent on to the visitor as soon as it arrives."""
+
+    text: str
+
+
+# A stream yields one StreamStart, then TextDeltas, then one LLMResult (the full
+# reply and its usage) as its last item.
+StreamEvent = StreamStart | TextDelta | LLMResult
+
+
 class LLMClient(Protocol):
     async def generate(
         self, system: str, messages: list[ChatMessage], task: str, max_tokens: int | None = None
     ) -> LLMResult: ...
+
+    def stream(
+        self, system: str, messages: list[ChatMessage], task: str, max_tokens: int | None = None
+    ) -> AsyncIterator[StreamEvent]: ...
+
+
+def stream_start(provider: str, model: str, input_tokens: int | None) -> StreamStart:
+    prices = prices_for(model) or {}
+    return StreamStart(
+        provider=provider,
+        model=model,
+        input_tokens=input_tokens,
+        price_input_per_mtok=prices.get("input"),
+        price_output_per_mtok=prices.get("output"),
+    )
+
+
+async def stream_or_generate(
+    llm: LLMClient, system: str, messages: list[ChatMessage], task: str
+) -> AsyncIterator[StreamEvent]:
+    """`llm.stream` when the client has one; otherwise one delta with the whole reply.
+
+    Lets simple fakes (and any client without streaming) serve /chat/stream.
+    """
+    if hasattr(llm, "stream"):
+        async for event in llm.stream(system, messages, task=task):
+            yield event
+        return
+    result = await llm.generate(system, messages, task=task)
+    yield stream_start(result.usage.provider, result.usage.model, result.usage.input_tokens)
+    yield TextDelta(result.text)
+    yield result
+
+
+def make_usage(
+    *,
+    provider: str,
+    task: str,
+    model: str,
+    input_tokens: int,
+    output_tokens: int,
+    started: float,
+    first_token: float | None = None,
+) -> LLMUsage:
+    """Usage for one call, with its cost and latency, logged the same way for every provider."""
+    latency_ms = (time.perf_counter() - started) * 1000
+    cost = estimate_cost(model, input_tokens, output_tokens)
+    logger.info(
+        "task: %s | provider: %s | model: %s | %s input and %s output tokens in %.0f ms "
+        "(estimate cost %s)",
+        task,
+        provider,
+        model,
+        input_tokens,
+        output_tokens,
+        latency_ms,
+        f"${cost:.6f}" if cost is not None else "unknown",
+    )
+    return LLMUsage(
+        task=task,
+        provider=provider,
+        model=model,
+        input_tokens=input_tokens,
+        output_tokens=output_tokens,
+        # No price for this model: estimate_cost already logged a warning, and
+        # the call is saved with cost 0 rather than not at all.
+        cost_usd=cost if cost is not None else 0.0,
+        latency_ms=round(latency_ms),
+        time_to_first_token_ms=round((first_token - started) * 1000) if first_token else None,
+    )
 
 
 def to_claude_messages(messages: list[ChatMessage]) -> list[BetaMessageParam]:
@@ -95,21 +196,39 @@ def reply_text(response: BetaMessage) -> str:
     return text
 
 
+def claude_error(exc: Exception) -> Exception:
+    """Map an Anthropic SDK error to our errors (503 / 502 / 504 in main.py)."""
+    if isinstance(exc, (anthropic.AuthenticationError, anthropic.PermissionDeniedError)):
+        return LLMNotConfiguredError(f"Claude rejected the API key: {exc}")
+    if isinstance(exc, anthropic.RateLimitError):
+        return LLMError(f"Claude rate limit hit: {exc}")
+    if isinstance(exc, anthropic.APIStatusError):
+        return LLMError(f"Claude returned HTTP {exc.status_code}: {exc}")
+    # APITimeoutError is a child of APIConnectionError, so it must come first.
+    if isinstance(exc, anthropic.APITimeoutError):
+        return LLMTimeoutError(f"Claude timed out: {exc}")
+    if isinstance(exc, anthropic.APIConnectionError):
+        return LLMError(f"Could not reach Claude: {exc}")
+    return LLMError(f"Claude call failed: {exc}")
+
+
 class ClaudeClient:
+    provider = "anthropic"
+
     def __init__(self, api_key: str, max_tokens: int, timeout: float, max_attempts: int) -> None:
         self._client = anthropic.AsyncAnthropic(api_key=api_key, timeout=timeout, max_retries=0)
         self._max_tokens = max_tokens
         self._max_attempts = max_attempts
 
-    async def _create_with_retries(self, *, task: str = "unknown", **request) -> BetaMessage:
-        """Call Claude, retrying temporary errors with exponential backoff.
+    async def _retrying(self, task: str, attempt_fn):
+        """Run `attempt_fn()`, retrying temporary errors with exponential backoff.
 
         `task` is only used in the log, so retries can be traced to the feature
         that caused them; it is not sent to Claude.
         """
         for attempt in range(1, self._max_attempts + 1):
             try:
-                return await self._client.beta.messages.create(**request)
+                return await attempt_fn()
             except anthropic.APIError as exc:
                 if not is_retryable(exc) or attempt == self._max_attempts:
                     raise
@@ -125,81 +244,130 @@ class ClaudeClient:
                 )
                 await asyncio.sleep(delay)
 
+    async def _create_with_retries(self, *, task: str = "unknown", **request) -> BetaMessage:
+        return await self._retrying(task, lambda: self._client.beta.messages.create(**request))
+
+    def _request(self, system: str, messages: list[ChatMessage], model: str, max_tokens: int | None):
+        options = {}
+        # If Claude's safety checks decline, the API retries on a fallback model.
+        # Haiku has no server-side fallback, so don't ask for one there.
+        if not model.startswith("claude-haiku"):
+            options = {"betas": ["server-side-fallback-2026-07-01"], "fallbacks": "default"}
+        return dict(
+            model=model,
+            max_tokens=max_tokens or self._max_tokens,
+            system=system,
+            messages=to_claude_messages(messages),
+            # Chat replies are short; low effort keeps them fast and cheap.
+            output_config={"effort": "low"},
+            **options,
+        )
+
     async def generate(
         self, system: str, messages: list[ChatMessage], task: str, max_tokens: int | None = None
     ) -> LLMResult:
         """One LLM call. `max_tokens` caps this call's output (default LLM_MAX_TOKENS)."""
         task = task or "unknown"
-        fallback_options = {}
-        model = model_for_task(task)
-        # If Claude's safety checks decline, the API retries on a fallback model.
-        # Haiku has no server-side fallback, so don't ask for one there.
-        if not model.startswith("claude-haiku"):
-            fallback_options = {"betas": ["server-side-fallback-2026-07-01"], "fallbacks": "default"}
-
+        model = model_for_task(task, self.provider)
         start = time.perf_counter()
-
         try:
             response = await self._create_with_retries(
-                task=task,
-                model=model,
-                max_tokens=max_tokens or self._max_tokens,
-                system=system,
-                messages=to_claude_messages(messages),
-                # Chat replies are short; low effort keeps them fast and cheap.
-                output_config={"effort": "low"},
-                **fallback_options,
+                task=task, **self._request(system, messages, model, max_tokens)
             )
-        except (anthropic.AuthenticationError, anthropic.PermissionDeniedError) as exc:
-            raise LLMNotConfiguredError(f"Claude rejected the API key: {exc}") from exc
-        except anthropic.RateLimitError as exc:
-            raise LLMError(f"Claude rate limit hit: {exc}") from exc
-        except anthropic.APIStatusError as exc:
-            raise LLMError(f"Claude returned HTTP {exc.status_code}: {exc}") from exc
-        # APITimeoutError is a child of APIConnectionError, so it must come first.
-        except anthropic.APITimeoutError as exc:
-            raise LLMTimeoutError(f"Claude timed out: {exc}") from exc
-        except anthropic.APIConnectionError as exc:
-            raise LLMError(f"Could not reach Claude: {exc}") from exc
-
-        end = time.perf_counter()
-        input_tokens = response.usage.input_tokens
-        output_tokens = response.usage.output_tokens
-        time_taken = (end - start) * 1000
-        cost = estimate_cost(model, input_tokens, output_tokens)
-        cost_text = f"${cost:.6f}" if cost is not None else "unknown"
-        logger.info(
-            "task: %s | model: %s | Claude API Usage: "
-            "%s input and %s output tokens in %.0f ms (estimate cost %s)",
-            task,
-            model,
-            input_tokens,
-            output_tokens,
-            time_taken,
-            cost_text,
-        )
-        usage = LLMUsage(
+        except anthropic.APIError as exc:
+            raise claude_error(exc) from exc
+        usage = make_usage(
+            provider=self.provider,
             task=task,
             model=model,
-            input_tokens=input_tokens,
-            output_tokens=output_tokens,
-            # No price for this model: estimate_cost already logged a warning, and
-            # the call is saved with cost 0 rather than not at all.
-            cost_usd=cost if cost is not None else 0.0,
-            latency_ms=round(time_taken),
+            input_tokens=response.usage.input_tokens,
+            output_tokens=response.usage.output_tokens,
+            started=start,
         )
         return LLMResult(text=reply_text(response), usage=usage)
+
+    async def stream(
+        self, system: str, messages: list[ChatMessage], task: str, max_tokens: int | None = None
+    ) -> AsyncIterator[StreamEvent]:
+        """Stream one reply (Phase 3). Retries only before the first event arrives."""
+        task = task or "unknown"
+        model = model_for_task(task, self.provider)
+        request = self._request(system, messages, model, max_tokens)
+        start = time.perf_counter()
+        first_token: float | None = None
+        sent_start = False
+
+        async def open_stream():
+            manager = self._client.beta.messages.stream(**request)
+            stream = await manager.__aenter__()
+            return manager, stream
+
+        try:
+            manager, stream = await self._retrying(task, open_stream)
+        except anthropic.APIError as exc:
+            raise claude_error(exc) from exc
+        try:
+            async for event in stream:
+                if event.type == "message_start":
+                    sent_start = True
+                    yield stream_start(self.provider, model, event.message.usage.input_tokens)
+                elif event.type == "text" and event.text:
+                    if not sent_start:
+                        sent_start = True
+                        yield stream_start(self.provider, model, None)
+                    first_token = first_token or time.perf_counter()
+                    yield TextDelta(event.text)
+            final = await stream.get_final_message()
+        except anthropic.APIError as exc:
+            raise claude_error(exc) from exc
+        finally:
+            # Closing the stream stops generation (and billing) when the visitor
+            # presses Stop and this generator is closed early.
+            await manager.__aexit__(None, None, None)
+        usage = make_usage(
+            provider=self.provider,
+            task=task,
+            model=model,
+            input_tokens=final.usage.input_tokens,
+            output_tokens=final.usage.output_tokens,
+            started=start,
+            first_token=first_token,
+        )
+        yield LLMResult(text=reply_text(final), usage=usage)
+
+
+def build_client(provider: str) -> LLMClient:
+    """One provider's client, or LLMNotConfiguredError if its settings are missing."""
+    if provider == "anthropic":
+        if not settings.llm_api_key:
+            raise LLMNotConfiguredError("LLM_API_KEY is not set")
+        return ClaudeClient(
+            api_key=settings.llm_api_key,
+            max_tokens=settings.llm_max_tokens,
+            timeout=settings.llm_timeout_seconds,
+            max_attempts=settings.llm_max_attempts,
+        )
+    if provider in ("openai", "ollama"):
+        from app.providers.openai_compat import OpenAICompatClient
+
+        return OpenAICompatClient.from_settings(provider)
+    raise LLMNotConfiguredError(f"unsupported LLM provider: {provider!r}")
 
 
 @lru_cache
 def get_llm_client() -> LLMClient:
-    if settings.llm_provider != "anthropic":
-        raise LLMNotConfiguredError(f"unsupported LLM_PROVIDER: {settings.llm_provider!r}")
-    if not settings.llm_api_key:
-        raise LLMNotConfiguredError("LLM_API_KEY is not set")
-    return ClaudeClient(
-        api_key=settings.llm_api_key,
-        max_tokens=settings.llm_max_tokens,
-        timeout=settings.llm_timeout_seconds,
-        max_attempts=settings.llm_max_attempts,
-    )
+    """The client for the configured providers: one, or several with fallback (3.9)."""
+    providers = settings.provider_order()
+    clients: list[LLMClient] = []
+    for provider in providers:
+        try:
+            clients.append(build_client(provider))
+        except LLMNotConfiguredError as exc:
+            logger.warning("Provider %s skipped: %s", provider, exc)
+    if not clients:
+        raise LLMNotConfiguredError(f"no usable LLM provider in {providers}")
+    if len(clients) == 1:
+        return clients[0]
+    from app.providers.fallback import FallbackClient
+
+    return FallbackClient(clients)

@@ -1,0 +1,146 @@
+"""OpenAI (3.7) and Ollama (3.8) behind the same LLMClient protocol.
+
+Ollama serves an OpenAI-compatible API on http://localhost:11434/v1, so one
+client covers both; only the base URL, key and model map differ.
+"""
+
+import time
+from collections.abc import AsyncIterator
+
+import openai
+
+from app.config import settings
+from app.llm import (
+    LLMError,
+    LLMNotConfiguredError,
+    LLMResult,
+    LLMTimeoutError,
+    StreamEvent,
+    TextDelta,
+    make_usage,
+    model_for_task,
+    stream_start,
+)
+from app.schemas import ChatMessage
+
+
+def openai_error(provider: str, exc: Exception) -> Exception:
+    if isinstance(exc, (openai.AuthenticationError, openai.PermissionDeniedError)):
+        return LLMNotConfiguredError(f"{provider} rejected the API key: {exc}")
+    if isinstance(exc, openai.APITimeoutError):
+        return LLMTimeoutError(f"{provider} timed out: {exc}")
+    if isinstance(exc, openai.APIStatusError):
+        return LLMError(f"{provider} returned HTTP {exc.status_code}: {exc}")
+    return LLMError(f"Could not reach {provider}: {exc}")
+
+
+def to_openai_messages(system: str, messages: list[ChatMessage]) -> list[dict]:
+    return [{"role": "system", "content": system}] + [
+        {"role": m.role, "content": m.content} for m in messages
+    ]
+
+
+class OpenAICompatClient:
+    def __init__(self, provider: str, client, max_tokens: int) -> None:
+        self.provider = provider
+        self._client = client
+        self._max_tokens = max_tokens
+
+    @classmethod
+    def from_settings(cls, provider: str) -> "OpenAICompatClient":
+        if provider == "openai":
+            if not settings.openai_api_key:
+                raise LLMNotConfiguredError("OPENAI_API_KEY is not set")
+            client = openai.AsyncOpenAI(
+                api_key=settings.openai_api_key,
+                base_url=settings.openai_base_url or None,
+                timeout=settings.llm_timeout_seconds,
+                max_retries=settings.llm_max_attempts - 1,
+            )
+        else:  # ollama: no key, local server
+            client = openai.AsyncOpenAI(
+                api_key="ollama",
+                base_url=settings.ollama_base_url,
+                timeout=settings.llm_timeout_seconds,
+                max_retries=settings.llm_max_attempts - 1,
+            )
+        return cls(provider, client, settings.llm_max_tokens)
+
+    def _limit(self, max_tokens: int | None) -> dict:
+        # OpenAI's newer models take max_completion_tokens; Ollama takes max_tokens.
+        key = "max_completion_tokens" if self.provider == "openai" else "max_tokens"
+        return {key: max_tokens or self._max_tokens}
+
+    async def generate(
+        self, system: str, messages: list[ChatMessage], task: str, max_tokens: int | None = None
+    ) -> LLMResult:
+        model = model_for_task(task, self.provider)
+        start = time.perf_counter()
+        try:
+            response = await self._client.chat.completions.create(
+                model=model, messages=to_openai_messages(system, messages), **self._limit(max_tokens)
+            )
+        except openai.APIError as exc:
+            raise openai_error(self.provider, exc) from exc
+        text = (response.choices[0].message.content or "") if response.choices else ""
+        if not text.strip():
+            raise LLMError(f"{self.provider} returned no text")
+        usage = make_usage(
+            provider=self.provider,
+            task=task,
+            model=model,
+            input_tokens=response.usage.prompt_tokens if response.usage else 0,
+            output_tokens=response.usage.completion_tokens if response.usage else 0,
+            started=start,
+        )
+        return LLMResult(text=text, usage=usage)
+
+    async def stream(
+        self, system: str, messages: list[ChatMessage], task: str, max_tokens: int | None = None
+    ) -> AsyncIterator[StreamEvent]:
+        model = model_for_task(task, self.provider)
+        start = time.perf_counter()
+        first_token: float | None = None
+        parts: list[str] = []
+        input_tokens = output_tokens = 0
+        try:
+            stream = await self._client.chat.completions.create(
+                model=model,
+                messages=to_openai_messages(system, messages),
+                stream=True,
+                stream_options={"include_usage": True},
+                **self._limit(max_tokens),
+            )
+        except openai.APIError as exc:
+            raise openai_error(self.provider, exc) from exc
+        yield stream_start(self.provider, model, None)
+        try:
+            async for chunk in stream:
+                if chunk.usage:
+                    input_tokens = chunk.usage.prompt_tokens
+                    output_tokens = chunk.usage.completion_tokens
+                for choice in chunk.choices or []:
+                    piece = choice.delta.content if choice.delta else None
+                    if piece:
+                        first_token = first_token or time.perf_counter()
+                        parts.append(piece)
+                        yield TextDelta(piece)
+        except openai.APIError as exc:
+            raise openai_error(self.provider, exc) from exc
+        finally:
+            close = getattr(stream, "close", None)
+            if close is not None:
+                await close()
+        text = "".join(parts)
+        if not text.strip():
+            raise LLMError(f"{self.provider} returned no text")
+        usage = make_usage(
+            provider=self.provider,
+            task=task,
+            model=model,
+            input_tokens=input_tokens,
+            output_tokens=output_tokens,
+            started=start,
+            first_token=first_token,
+        )
+        yield LLMResult(text=text, usage=usage)
