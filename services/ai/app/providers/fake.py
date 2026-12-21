@@ -26,7 +26,7 @@ WORD_DELAY_S = 0.02
 
 EMAIL = re.compile(r"[\w.+-]+@[\w-]+(?:\.[\w-]+)+")
 PHONE = re.compile(r"\+?\d[\d\s-]{8,}\d")
-BUDGET = re.compile(r"(?:rs\.?|₹|inr|\$)\s?[\d,.]+(?:\s?(?:lakh|k|crore))?|\d[\d,.]*\s?(?:lakh|lakhs|crore|k)\b", re.I)
+BUDGET = re.compile(r"(?:rs\.?|₹|inr|\$)\s?[\d,.]+(?:\s?(?:lakh|k|crore))?|\d[\d,.]*\s?(?:lakh|lakhs|crore|k|rupees)\b", re.I)
 NAME = re.compile(r"\b(?:i am|i'm|this is|my name is)\s+([A-Z][a-z]+)", re.I)
 
 
@@ -34,8 +34,16 @@ def tokens(text: str) -> int:
     return max(1, len(text) // 4)
 
 
+def own_words(text: str) -> str:
+    # 10.1: document excerpts ride on the newest visitor message; skip them.
+    return text.split("The visitor's message:\n", 1)[-1]
+
+
 def visitor_text(messages: list) -> str:
-    return "\n".join(getattr(m, "content", "") or getattr(m, "text", "") for m in messages if getattr(m, "role", "") == "user")
+    texts = [own_words(getattr(m, "content", "") or getattr(m, "text", "")) for m in messages if getattr(m, "role", "") == "user"]
+    # Extraction sends the chat as one transcript ("Visitor: ..." lines): keep the visitor's lines.
+    lines = [line[len("Visitor: "):] for t in texts for line in t.splitlines() if line.startswith("Visitor: ")]
+    return "\n".join(lines) if lines else "\n".join(texts)
 
 
 def chat_reply(system: str, messages: list[ChatMessage]) -> str:
@@ -55,7 +63,7 @@ def fill_tool(tool: dict, messages: list[ChatMessage], task: str) -> dict:
     props = tool.get("input_schema", {}).get("properties", {})
     out: dict = {}
     email, phone, budget, name = EMAIL.search(said), PHONE.search(said), BUDGET.search(said), NAME.search(said)
-    first = next((m.content for m in messages if m.role == "user"), "")
+    first = said.splitlines()[0] if said else ""
     found = {
         "name": name.group(1) if name else None,
         "email": email.group(0) if email else None,
@@ -70,7 +78,12 @@ def fill_tool(tool: dict, messages: list[ChatMessage], task: str) -> dict:
         "query": first[:80],
         "intent": "high" if (email or phone) and budget else "medium" if budget or email else "low",
         "confidence": 0.7,
-        "summary": f"Visitor asked: {first[:100]}",
+        "summary": " ".join(
+            x for x in [
+                f"{name.group(1)} wants:" if name else "A visitor wants:", first[:100],
+                f"Budget {budget.group(0)}." if budget else "", "(Written by the fake model.)",
+            ] if x
+        ),
         "reasoning": "Filled by the fake provider from the visitor's words.",
         "score": 4,
         "reason": "Fake grade: connect a real key for real evals.",

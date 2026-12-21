@@ -9,7 +9,7 @@ The Roadmap built straight through, with the learning parts removed. Later sessi
 
 ## Learning items removed
 
-I CODE steps are written by Claude. Practice packs, per-phase rebuilds, bug hunts, explain-backs, Python exercises, session plans, daily session files and the progress page are not part of this branch. Steps that were only learning are listed as skipped below.
+I CODE steps are written by Claude. Practice packs, per-phase rebuilds, bug hunts, explain-backs, Python exercises, session plans, daily session files and the progress page are not part of this branch. Steps that were only learning are listed as skipped below. The learning files that came from `main` (Learning-Path.md, Progress-Log.md, Session-Plan.md, docs/sessions/ and tools/progress-page/) were removed on 21 Dec 2026; they are still on `main`.
 
 ## Steps
 
