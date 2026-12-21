@@ -152,13 +152,16 @@ export async function insertCalls(
   conversationId: string | null,
   replyMessageId: string | null,
   usage: CallUsage[],
+  // Calls without a conversation (embedding a document) name their organization;
+  // with one, a trigger takes it from the conversation (migration 006).
+  orgId: string | null = null,
 ): Promise<void> {
   for (const u of usage) {
     await db.query(
       `insert into llm_calls
          (conversation_id, message_id, task, model, input_tokens, output_tokens, cost_usd, latency_ms,
-          provider, time_to_first_token_ms, prompt_version)
-       values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11)`,
+          provider, time_to_first_token_ms, prompt_version, org_id)
+       values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12)`,
       [
         conversationId,
         u.task === "chat" ? replyMessageId : null,
@@ -171,6 +174,7 @@ export async function insertCalls(
         u.provider ?? "anthropic",
         u.time_to_first_token_ms ?? null,
         u.prompt_version ?? null,
+        orgId,
       ],
     );
   }

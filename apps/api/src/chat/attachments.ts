@@ -12,6 +12,9 @@ import { estimateTokens } from "./history.js";
 import { conversationExists, createConversation, insertCalls, type CallUsage } from "./repository.js";
 import type { ChatDeps } from "./routes.js";
 import { safetyFlags } from "./safety.js";
+import { DEFAULT_ORG_ID } from "../orgs/constants.js";
+import { featureOn } from "../orgs/features.js";
+import { getOrg, limitReached } from "../orgs/repository.js";
 
 export const MAX_ATTACHMENT_BYTES = 5 * 1024 * 1024;
 export const ATTACHMENT_TYPES: Record<string, string> = {
@@ -78,6 +81,17 @@ export function attachmentHandler({ config, db, fetch: fetchFn }: ChatDeps) {
       const websiteId = website?.id ?? null;
       let path: string;
       try {
+        // 7.6, 7.7: the organization must allow attachments and have budget left.
+        const org = await getOrg(db, website?.org_id ?? DEFAULT_ORG_ID);
+        if (!org || !featureOn(org.features, "attachments")) {
+          res.status(403).json({ detail: "Attachments are switched off for this chat", code: "feature_off" });
+          return;
+        }
+        const limit = await limitReached(db, org, conversationId === null);
+        if (limit) {
+          res.status(403).json({ ...limit, fallbackContact: website?.settings.fallbackContact || org.settings?.fallbackContact || "" });
+          return;
+        }
         if (conversationId === null) conversationId = await createConversation(db, websiteId);
         else if (!(await conversationExists(db, conversationId, websiteId))) {
           res.status(404).json({ detail: "Conversation not found" });

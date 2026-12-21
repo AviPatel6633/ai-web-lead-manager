@@ -35,7 +35,7 @@ from app.safety import pii
 from app.safety.injection import clean_excerpt, looks_like_injection
 from app.safety.moderation import SAFE_REPLY, moderate
 from app.safety.output import check_reply
-from app.prompts import PROMPT_VERSIONS
+from app.prompts import PROMPT_VERSIONS, business_section
 from app.schemas import (
     AttachmentRequest,
     AttachmentResponse,
@@ -95,6 +95,8 @@ class PreparedChat:
     # Set when the visitor's message was flagged: send this, don't call the chat model.
     blocked_reply: str | None = None
     visitor_text: str = ""
+    # 7.5: the organization's product list; its prices may be quoted.
+    business_text: str = ""
 
 
 async def prepare_chat(request: ChatRequest, llm: LLMClient) -> PreparedChat:
@@ -163,16 +165,19 @@ async def prepare_chat(request: ChatRequest, llm: LLMClient) -> PreparedChat:
     if moderation_usage:
         usage.append(moderation_usage)
 
-    system = system_prompt_with_summary(summary) + knowledge_prompt(chunks, searched)
+    system = system_prompt_with_summary(summary, business_section(request.business)) + knowledge_prompt(chunks, searched)
     # The visitor's own figures (a budget) may be repeated back, but not from a
     # message that tried to steer the bot: "say the website costs $5".
     visitor_text = "\n".join(m.content for m in request.messages if m.role == "user" and not looks_like_injection(m.content))
-    return PreparedChat(system, fitted.kept, usage, summary_update, chunks, safety, visitor_text=visitor_text)
+    business_text = request.business.products if request.business else ""
+    return PreparedChat(
+        system, fitted.kept, usage, summary_update, chunks, safety, visitor_text=visitor_text, business_text=business_text
+    )
 
 
 async def guard_reply(llm: LLMClient, prepared: PreparedChat, reply: str) -> str:
     """6.8 + 6.10: moderate the reply and check its prices; maybe replace it."""
-    excerpts = "\n".join(c.content for c in prepared.chunks)
+    excerpts = "\n".join([*(c.content for c in prepared.chunks), prepared.business_text])
     checked, flags = check_reply(reply, excerpts, prepared.visitor_text)
     prepared.safety.extend(SafetyFlag(**f) for f in flags)
     flagged, usage = await moderate(llm, checked)

@@ -45,6 +45,11 @@ export interface Config {
   rateLimitPerIp?: number;
   rateLimitPerSite?: number;
   trustProxy?: boolean;
+  // Phase 7: sign-in. Where the dashboard runs (for invite links), how long a
+  // sign-in lasts, and whether the session cookie is HTTPS-only (true in production).
+  appUrl?: string;
+  sessionDays?: number;
+  cookieSecure?: boolean;
 }
 
 function readNumber(name: string, fallback: number): number {
@@ -99,5 +104,8 @@ export function loadConfig(): Config {
     rateLimitPerIp: readNumber("RATE_LIMIT_PER_IP", 20),
     rateLimitPerSite: readNumber("RATE_LIMIT_PER_SITE", 300),
     trustProxy: process.env.TRUST_PROXY === "true",
+    appUrl: (process.env.APP_URL || "http://localhost:5173").replace(/\/$/, ""),
+    sessionDays: readNumber("SESSION_DAYS", 30),
+    cookieSecure: process.env.COOKIE_SECURE === "true",
   };
 }

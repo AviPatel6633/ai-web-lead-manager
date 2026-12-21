@@ -10,6 +10,9 @@ import { attachmentHandler } from "./attachments.js";
 import { safetyFlags, type SafetyFlag } from "./safety.js";
 import { hasKnowledge } from "../knowledge/repository.js";
 import { hybridSearch } from "../knowledge/search.js";
+import { DEFAULT_ORG_ID } from "../orgs/constants.js";
+import { featureOn } from "../orgs/features.js";
+import { businessProfile, getOrg, limitReached } from "../orgs/repository.js";
 import type { Website } from "../websites/repository.js";
 import {
   conversationExists,
@@ -146,6 +149,10 @@ interface Turn {
   searchUsage: CallUsage[];
   searchScope: string | null;
   websiteId: string | null;
+  orgId: string;
+  // 7.5: the business profile the bot answers with.
+  business: ReturnType<typeof businessProfile>;
+  knowledgeOn: boolean;
 }
 
 type TurnResult = Turn | { status: number; body: object };
@@ -161,6 +168,15 @@ async function beginTurn(
   const websiteId = website?.id ?? null;
   let conversationId = input.conversationId;
   try {
+    // 7.6: a paused organization, or one past its monthly limits, gets the
+    // widget's "paused" message with its contact details instead of a reply.
+    const org = await getOrg(db, website?.org_id ?? DEFAULT_ORG_ID);
+    if (!org) return { status: 404, body: { detail: "Organization not found" } };
+    const limit = await limitReached(db, org, conversationId === null);
+    if (limit) {
+      const fallbackContact = website?.settings.fallbackContact || org.settings?.fallbackContact || "";
+      return { status: 403, body: withId({ ...limit, fallbackContact }, conversationId) };
+    }
     if (conversationId === null) {
       conversationId = await createConversation(db, websiteId, input.pageUrl);
     } else if (!(await conversationExists(db, conversationId, websiteId))) {
@@ -176,6 +192,9 @@ async function beginTurn(
       searchUsage: [],
       searchScope: null,
       websiteId,
+      orgId: org.id,
+      business: businessProfile(org, website),
+      knowledgeOn: featureOn(org.features, "knowledge"),
     };
     await addKnowledge(deps, turn, input.message);
     return turn;
@@ -189,12 +208,12 @@ async function beginTurn(
 // blocks the chat: the reply just comes without excerpts.
 async function addKnowledge(deps: ChatDeps, turn: Turn, message: string): Promise<void> {
   try {
-    if (!(await hasKnowledge(deps.db))) return;
+    if (!turn.knowledgeOn || !(await hasKnowledge(deps.db, turn.orgId))) return;
     if (deps.config.knowledgeMode === "tool") {
-      turn.searchScope = "default"; // the tenant (org/website) from Phase 7
+      turn.searchScope = turn.orgId; // 7.4: the tool searches this organization only
       return;
     }
-    const found = await hybridSearch(deps, message, 5);
+    const found = await hybridSearch(deps, turn.orgId, message, 5);
     turn.context = found.chunks.map(({ id, title, heading, content }) => ({ id, title, heading, content }));
     turn.searchUsage = found.usage;
   } catch (err) {
@@ -208,6 +227,7 @@ function aiRequestBody(turn: Turn): string {
     messages: turn.history.map(({ role, content, tokens }) => ({ role, content, tokens })),
     context: turn.context,
     search_scope: turn.searchScope,
+    business: turn.business,
   });
 }
 

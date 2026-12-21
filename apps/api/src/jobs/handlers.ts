@@ -141,7 +141,7 @@ async function ingestDocument(deps: JobDeps, documentId: string): Promise<void> 
   if (!res.ok || !Array.isArray(body?.chunks)) throw new Error(`AI service ingest returned ${res.status}`);
   await withTransaction(deps.db, async (client) => {
     await replaceChunks(client, documentId, String(body.title || doc.filename), body.chunks);
-    await insertCalls(client, null, null, body.usage ?? []);
+    await insertCalls(client, null, null, body.usage ?? [], doc.org_id);
   });
 }
 

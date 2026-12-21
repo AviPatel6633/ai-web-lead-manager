@@ -43,8 +43,9 @@ async def summarize(
     return LLMResult(text=result.text.strip(), usage=result.usage)
 
 
-def system_prompt_with_summary(summary: str) -> str:
-    """The chat call's system prompt, with the summary in it when there is one."""
+def system_prompt_with_summary(summary: str, business: str = "") -> str:
+    """The chat call's system prompt: rules, the business (7.5), then the summary if any."""
+    prompt = SYSTEM_PROMPT + business
     if not summary.strip():
-        return SYSTEM_PROMPT
-    return SYSTEM_PROMPT + SUMMARY_SECTION.format(summary=summary.strip())
+        return prompt
+    return prompt + SUMMARY_SECTION.format(summary=summary.strip())

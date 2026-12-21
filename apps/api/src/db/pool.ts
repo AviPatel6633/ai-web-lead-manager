@@ -3,6 +3,8 @@ import pg from "pg";
 
 export type Pool = pg.Pool;
 export type PoolClient = pg.PoolClient;
+// Either the pool or one client inside a transaction.
+export type Db = Pool | PoolClient;
 
 // One pool per process. It opens connections when queries need them (up to `max`)
 // and reuses them, so a request doesn't pay for a new connection every time.

@@ -32,30 +32,31 @@ export function toVector(v: number[]): string {
 // Returns the document id, and whether it is new (same bytes = same document).
 export async function createDocument(
   db: Db,
-  d: { filename: string; sourceType: string; storagePath: string; contentHash: string; strategy: string },
+  d: { orgId: string; filename: string; sourceType: string; storagePath: string; contentHash: string; strategy: string },
 ): Promise<{ id: string; created: boolean }> {
   const res = await db.query<{ id: string; created: boolean }>(
-    `insert into documents (filename, title, source_type, storage_path, content_hash, chunk_strategy)
-     values ($1, $1, $2, $3, $4, $5)
-     on conflict (content_hash) do update set updated_at = documents.updated_at
+    `insert into documents (org_id, filename, title, source_type, storage_path, content_hash, chunk_strategy)
+     values ($6, $1, $1, $2, $3, $4, $5)
+     on conflict (org_id, content_hash) do update set updated_at = documents.updated_at
      returning id, (xmax = 0) as created`,
-    [d.filename, d.sourceType, d.storagePath, d.contentHash, d.strategy],
+    [d.filename, d.sourceType, d.storagePath, d.contentHash, d.strategy, d.orgId],
   );
   return res.rows[0]!;
 }
 
 export async function getDocument(db: Db, id: string) {
-  const res = await db.query<DocumentRow & { storage_path: string }>(
+  const res = await db.query<DocumentRow & { storage_path: string; org_id: string }>(
     "select * from documents where id = $1",
     [id],
   );
   return res.rows[0] ?? null;
 }
 
-export async function listDocuments(db: Db): Promise<DocumentRow[]> {
+export async function listDocuments(db: Db, orgId: string): Promise<DocumentRow[]> {
   const res = await db.query<DocumentRow>(
     `select id, title, filename, source_type, status, error, chunk_strategy, chunk_count, created_at
-     from documents order by created_at desc`,
+     from documents where org_id = $1 order by created_at desc`,
+    [orgId],
   );
   return res.rows;
 }
@@ -88,36 +89,37 @@ export async function replaceChunks(db: Db, documentId: string, title: string, c
   );
 }
 
-export async function hasKnowledge(db: Db): Promise<boolean> {
-  const res = await db.query("select 1 from chunks limit 1");
+// 7.4: every search is for one organization; retrieval never crosses tenants.
+export async function hasKnowledge(db: Db, orgId: string): Promise<boolean> {
+  const res = await db.query("select 1 from chunks where org_id = $1 limit 1", [orgId]);
   return (res.rowCount ?? 0) > 0;
 }
 
 // 5.6: nearest chunks by cosine distance (`<=>`), using the HNSW index.
-export async function vectorSearch(db: Db, embedding: number[], k: number): Promise<ChunkHit[]> {
+export async function vectorSearch(db: Db, orgId: string, embedding: number[], k: number): Promise<ChunkHit[]> {
   const res = await db.query<ChunkHit>(
     `select c.id::text, c.document_id, d.title, c.heading, c.content,
             1 - (c.embedding <=> $1::vector) as score
      from chunks c join documents d on d.id = c.document_id
-     where d.status = 'ready'
+     where d.status = 'ready' and c.org_id = $3
      order by c.embedding <=> $1::vector
      limit $2`,
-    [toVector(embedding), k],
+    [toVector(embedding), k, orgId],
   );
   return res.rows;
 }
 
 // 5.7: keyword search with PostgreSQL full text (exact words, names, codes).
-export async function keywordSearch(db: Db, query: string, k: number): Promise<ChunkHit[]> {
+export async function keywordSearch(db: Db, orgId: string, query: string, k: number): Promise<ChunkHit[]> {
   const res = await db.query<ChunkHit>(
     `select c.id::text, c.document_id, d.title, c.heading, c.content,
             ts_rank(c.tsv, q) as score
      from chunks c join documents d on d.id = c.document_id,
           websearch_to_tsquery('simple', $1) q
-     where d.status = 'ready' and c.tsv @@ q
+     where d.status = 'ready' and c.tsv @@ q and c.org_id = $3
      order by score desc
      limit $2`,
-    [query, k],
+    [query, k, orgId],
   );
   return res.rows;
 }

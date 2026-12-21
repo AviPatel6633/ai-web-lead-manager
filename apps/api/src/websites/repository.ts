@@ -1,6 +1,7 @@
 // Websites and their public site keys (6.2).
 import { randomBytes } from "node:crypto";
 import type { Pool, PoolClient } from "../db/pool.js";
+import { DEFAULT_ORG_ID } from "../orgs/constants.js";
 
 type Db = Pool | PoolClient;
 
@@ -31,8 +32,8 @@ export interface Website {
   org_id?: string | null;
 }
 
-const TEXT = (max: number) => (v: unknown) => (typeof v === "string" ? v.trim().slice(0, max) : undefined);
-const LIST = (n: number, max: number) => (v: unknown) =>
+export const TEXT = (max: number) => (v: unknown) => (typeof v === "string" ? v.trim().slice(0, max) : undefined);
+export const LIST = (n: number, max: number) => (v: unknown) =>
   Array.isArray(v) ? v.filter((x) => typeof x === "string" && x.trim()).slice(0, n).map((x: string) => x.trim().slice(0, max)) : undefined;
 const RULES: Record<keyof WebsiteSettings, (v: unknown) => unknown> = {
   assistantName: TEXT(40),
@@ -78,9 +79,9 @@ export async function createWebsite(
   w: { name: string; allowedOrigins: string[]; settings: WebsiteSettings; isDemo?: boolean; orgId?: string | null },
 ): Promise<Website> {
   const res = await db.query<Website>(
-    `insert into websites (name, site_key, allowed_origins, settings, is_demo)
-     values ($1, $2, $3, $4, $5) returning *`,
-    [w.name, newSiteKey(), w.allowedOrigins, JSON.stringify(w.settings), w.isDemo ?? false],
+    `insert into websites (name, site_key, allowed_origins, settings, is_demo, org_id)
+     values ($1, $2, $3, $4, $5, $6) returning *`,
+    [w.name, newSiteKey(), w.allowedOrigins, JSON.stringify(w.settings), w.isDemo ?? false, w.orgId ?? DEFAULT_ORG_ID],
   );
   return res.rows[0]!;
 }
@@ -90,7 +91,9 @@ export async function websiteByKey(db: Db, siteKey: string): Promise<Website | n
   return res.rows[0] ?? null;
 }
 
-export async function listWebsites(db: Db): Promise<Website[]> {
+// All websites (ADMIN_TOKEN, super-admin), or one organization's.
+export async function listWebsites(db: Db, orgId?: string): Promise<Website[]> {
+  if (orgId) return (await db.query<Website>("select * from websites where org_id = $1 order by created_at desc", [orgId])).rows;
   return (await db.query<Website>("select * from websites order by created_at desc")).rows;
 }
 

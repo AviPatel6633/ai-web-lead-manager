@@ -35,7 +35,21 @@ class KnowledgeChunk(BaseModel):
     content: str = Field(max_length=8_000)
 
 
+class BusinessProfile(BaseModel):
+    """7.5: who the bot speaks for, set per organization (and website) in the dashboard."""
+
+    name: str = Field(default="", max_length=200)
+    assistant_name: str | None = Field(default=None, max_length=60)
+    about: str = Field(default="", max_length=2000)
+    tone: str = Field(default="", max_length=300)
+    questions: list[str] = Field(default_factory=list, max_length=10)
+    # Products or services with prices. A price listed here may be quoted (6.10).
+    products: str = Field(default="", max_length=5000)
+    avoid: str = Field(default="", max_length=1500)
+
+
 class ChatRequest(BaseModel):
+    business: BusinessProfile | None = None
     # Knowledge base (5.9): chunks apps/api already found for this turn ("always" mode).
     context: list[KnowledgeChunk] = Field(default_factory=list, max_length=20)
     # "tool" mode (5.11): the model may search; apps/api's search callback is scoped by this.

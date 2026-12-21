@@ -25,6 +25,7 @@ export function websitesRouter({ config, db }: { config: Config; db: Pool }): Ro
       allowedOrigins: origins,
       settings: cleanSettings(req.body?.settings),
       isDemo: req.body?.isDemo === true,
+      orgId: typeof req.body?.orgId === "string" && /^[0-9a-f-]{36}$/i.test(req.body.orgId) ? req.body.orgId : null,
     });
     res.status(201).json(website);
   });

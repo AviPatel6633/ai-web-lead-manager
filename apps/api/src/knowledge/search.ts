@@ -42,13 +42,13 @@ async function ai(deps: SearchDeps, path: string, body: unknown): Promise<any> {
   return res.json();
 }
 
-export async function hybridSearch(deps: SearchDeps, query: string, k = 5): Promise<SearchResult> {
+export async function hybridSearch(deps: SearchDeps, orgId: string, query: string, k = 5): Promise<SearchResult> {
   const usage: CallUsage[] = [];
   const embedded = await ai(deps, "/embed", { texts: [query], input_type: "query" });
   usage.push(...(embedded.usage ?? []));
   const [byVector, byKeyword] = await Promise.all([
-    vectorSearch(deps.db, embedded.vectors[0], CANDIDATES),
-    keywordSearch(deps.db, query, CANDIDATES),
+    vectorSearch(deps.db, orgId, embedded.vectors[0], CANDIDATES),
+    keywordSearch(deps.db, orgId, query, CANDIDATES),
   ]);
   const fused = reciprocalRankFusion([byVector, byKeyword]).slice(0, CANDIDATES);
   if (fused.length <= 1) return { chunks: fused.slice(0, k), usage };

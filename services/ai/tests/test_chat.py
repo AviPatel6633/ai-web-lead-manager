@@ -85,7 +85,7 @@ def test_chat_returns_llm_reply_and_its_usage(use_llm):
     assert response.status_code == 200
     assert response.json() == {
         "reply": "Hello there",
-        "usage": [{**fake_usage("chat").model_dump(), "prompt_version": "chat@v2"}],
+        "usage": [{**fake_usage("chat").model_dump(), "prompt_version": "chat@v3"}],
         "summary": None,  # a short chat writes no summary (2.6)
         "citations": [],
         "safety": [],

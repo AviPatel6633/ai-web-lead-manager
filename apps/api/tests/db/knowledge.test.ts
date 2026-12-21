@@ -13,6 +13,7 @@ import type { Pool } from "../../src/db/pool.js";
 import { runOnce } from "../../src/jobs/worker.js";
 import { keywordSearch, vectorSearch } from "../../src/knowledge/repository.js";
 import { hybridSearch, reciprocalRankFusion } from "../../src/knowledge/search.js";
+import { DEFAULT_ORG_ID } from "../../src/orgs/constants.js";
 import { freshDatabase, type TestDatabase } from "./helpers.js";
 
 let db: TestDatabase;
@@ -120,14 +121,14 @@ describe("upload and ingestion", () => {
 describe("search", () => {
   it("vector search ranks by cosine similarity", async () => {
     await ingestOne();
-    const hits = await vectorSearch(pool, axis(1, 1023), 2);
+    const hits = await vectorSearch(pool, DEFAULT_ORG_ID, axis(1, 1023), 2);
     expect(hits[0]!.heading).toBe("Hours");
     expect(hits[0]!.score).toBeCloseTo(Math.SQRT1_2, 5);
   });
 
   it("keyword search finds exact words", async () => {
     await ingestOne();
-    const hits = await keywordSearch(pool, "braces", 5);
+    const hits = await keywordSearch(pool, DEFAULT_ORG_ID, "braces", 5);
     expect(hits.map((h) => h.heading)).toEqual(["Braces"]);
   });
 
@@ -141,7 +142,7 @@ describe("search", () => {
   it("hybrid search embeds, fuses, reranks and returns the top k", async () => {
     await ingestOne();
     const fetchFn = aiFake({ "/embed": () => ({ vectors: [axis(2)], usage: [{ task: "embedding", provider: "fake", model: "m", input_tokens: 2, output_tokens: 0, cost_usd: 0, latency_ms: 1 }] }) });
-    const result = await hybridSearch({ config, db: pool, fetch: fetchFn }, "braces price", 2);
+    const result = await hybridSearch({ config, db: pool, fetch: fetchFn }, DEFAULT_ORG_ID, "braces price", 2);
     expect(result.chunks[0]!.heading).toBe("Braces");
     expect(result.chunks).toHaveLength(2);
     expect(result.usage.map((u) => u.task)).toEqual(["embedding"]);
@@ -174,7 +175,7 @@ describe("grounded chat (5.9)", () => {
     const app = createApp({ config: { ...config, knowledgeMode: "tool" }, db: pool, fetch: fetchFn });
     await request(app).post("/api/chat").send({ message: "Hours?" });
     const chatCall = fetchFn.mock.calls.find((c: any[]) => String(c[0]).endsWith("/chat"));
-    expect(JSON.parse(chatCall[1].body)).toMatchObject({ context: [], search_scope: "default" });
+    expect(JSON.parse(chatCall[1].body)).toMatchObject({ context: [], search_scope: DEFAULT_ORG_ID });
   });
 });
 
@@ -183,9 +184,20 @@ describe("internal search for the model's search tool (5.11)", () => {
     const { fetchFn } = await ingestOne();
     const app = createApp({ config, db: pool, fetch: fetchFn });
     expect((await request(app).post("/api/internal/search").send({ query: "price" })).status).toBe(401);
-    const ok = await request(app).post("/api/internal/search").set("x-internal-token", "internal").send({ query: "cleaning price", k: 1 });
+    const ok = await request(app).post("/api/internal/search").set("x-internal-token", "internal").send({ scope: DEFAULT_ORG_ID, query: "cleaning price", k: 1 });
     expect(ok.status).toBe(200);
     expect(ok.body.chunks).toHaveLength(1);
     expect(Object.keys(ok.body.chunks[0]).sort()).toEqual(["content", "heading", "id", "title"]);
+  });
+
+  it("never searches another organization's documents (7.4)", async () => {
+    const { fetchFn } = await ingestOne();
+    const other = await pool.query("insert into organizations (name, slug) values ('Other', 'other') returning id");
+    const app = createApp({ config, db: pool, fetch: fetchFn });
+    const res = await request(app).post("/api/internal/search").set("x-internal-token", "internal")
+      .send({ scope: other.rows[0].id, query: "cleaning price" });
+    expect(res.body.chunks).toEqual([]);
+    expect(await keywordSearch(pool, other.rows[0].id, "braces", 5)).toEqual([]);
+    expect((await request(app).post("/api/internal/search").set("x-internal-token", "internal").send({ query: "x" })).status).toBe(422);
   });
 });
