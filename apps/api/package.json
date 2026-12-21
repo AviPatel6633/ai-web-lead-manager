@@ -12,7 +12,9 @@
     "start": "node dist/server.js",
     "migrate": "tsx src/migrate.ts",
     "typecheck": "tsc --noEmit",
-    "test": "vitest run"
+    "test": "vitest run",
+    "report": "tsx src/report.ts",
+    "seed:sample": "tsx src/seed-sample.ts"
   },
   "dependencies": {
     "express": "^5.3.0",
