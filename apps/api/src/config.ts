@@ -20,6 +20,9 @@ export interface Config {
   aiServiceUrl: string;
   // Must be longer than the AI service's worst case (timeout x attempts + backoff, ~61 s), Decision #26.
   aiServiceTimeoutMs: number;
+  // PostgreSQL connection string (D10). Required: no default, so a server that forgot
+  // it stops at startup instead of quietly trying localhost.
+  databaseUrl: string;
 }
 
 function readNumber(name: string, fallback: number): number {
@@ -42,10 +45,26 @@ function readUrl(name: string, fallback: string): string {
   return raw.replace(/\/+$/, "");
 }
 
+export function readDatabaseUrl(name = "DATABASE_URL"): string {
+  const raw = process.env[name];
+  if (!raw) {
+    throw new Error(
+      `${name} is not set. Add it to apps/api/.env (copy the line from .env.example).`,
+    );
+  }
+  const protocol = URL.parse(raw)?.protocol;
+  if (protocol !== "postgres:" && protocol !== "postgresql:") {
+    // Don't echo the value: it holds a password.
+    throw new Error(`${name} must start with postgres:// or postgresql://`);
+  }
+  return raw;
+}
+
 export function loadConfig(): Config {
   return {
     port: readNumber("API_PORT", 4000),
     aiServiceUrl: readUrl("AI_SERVICE_URL", "http://localhost:8000"),
     aiServiceTimeoutMs: readNumber("AI_SERVICE_TIMEOUT_MS", 65_000),
+    databaseUrl: readDatabaseUrl(),
   };
 }

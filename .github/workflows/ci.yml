@@ -1,6 +1,7 @@
 # CI: lint, typecheck and test all three services on every push (Roadmap step 2.8).
 # The three jobs run in parallel, each on a fresh Ubuntu machine. No secrets are
-# needed: the tests use a fake LLM (services/ai) and a fake fetch (apps/api, apps/web).
+# needed: the tests use a fake LLM (services/ai) and a fake fetch (apps/api, apps/web),
+# and apps/api gets its own throwaway PostgreSQL (step 2.3).
 name: CI
 
 on:
@@ -31,9 +32,28 @@ jobs:
       - run: pytest
 
   api:
-    name: apps/api (typecheck + tests)
+    name: apps/api (typecheck + migrate + tests)
     runs-on: ubuntu-latest
     timeout-minutes: 10
+    # The same PostgreSQL as docker-compose.yml, for the database tests (D11).
+    # The password is a throwaway: this database lives only for this job.
+    services:
+      postgres:
+        image: postgres:18
+        env:
+          POSTGRES_USER: leadmanager
+          POSTGRES_PASSWORD: leadmanager_dev
+          POSTGRES_DB: leadmanager
+        ports:
+          - 5432:5432
+        # The job's steps start only once this reports healthy (#48).
+        options: >-
+          --health-cmd "pg_isready -U leadmanager -d leadmanager"
+          --health-interval 5s
+          --health-timeout 3s
+          --health-retries 10
+    env:
+      DATABASE_URL: postgres://leadmanager:leadmanager_dev@localhost:5432/leadmanager
     defaults:
       run:
         working-directory: apps/api
@@ -46,6 +66,8 @@ jobs:
           cache-dependency-path: apps/api/package-lock.json
       - run: npm ci
       - run: npm run typecheck
+      # Proves the migrations run on an empty database, with the real command.
+      - run: npm run migrate
       - run: npm test
 
   web:
