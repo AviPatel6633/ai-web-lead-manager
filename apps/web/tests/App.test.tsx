@@ -18,7 +18,7 @@ function send(text: string) {
 type Answer = [status: number, body: unknown];
 function routeFetch(routes: Record<string, Answer>) {
   const fn = vi.fn(async (url: string, init?: RequestInit) => {
-    const key = `${init?.method ?? "GET"} ${url}`;
+    const key = `${init?.method ?? "GET"} ${url}`.replace("/api/chat/stream", "/api/chat");
     const answer = routes[key];
     if (!answer) throw new Error(`Unexpected request: ${key}`);
     return new Response(JSON.stringify(answer[1]), { status: answer[0] });
@@ -40,7 +40,7 @@ const ID = "6f1c2a8e-3b4d-4c5e-9f60-718293a4b5c6";
 // The JSON body of the n-th request the page sent.
 function sentBody(fetchFn: { mock: { calls: unknown[] } }, n = 0) {
   const [url, init] = fetchFn.mock.calls[n] as unknown as [string, RequestInit];
-  expect(url).toBe("/api/chat");
+  expect(url).toBe("/api/chat/stream");
   return JSON.parse(init.body as string);
 }
 

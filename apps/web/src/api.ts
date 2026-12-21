@@ -31,6 +31,8 @@ export class ChatError extends Error {
     readonly status: number | null,
     readonly detail: unknown,
     readonly conversationId: string | null = null,
+    // Text already shown before a streamed reply failed; the API saved it.
+    readonly partial: string = "",
   ) {
     super(message);
     this.name = "ChatError";
@@ -71,6 +73,108 @@ export async function sendChat(conversationId: string | null, message: string): 
     throw new ChatError(MESSAGES.unknown, res.status, body);
   }
   return { conversationId: body.conversationId, reply: body.reply };
+}
+
+// The visitor pressed Stop (3.5). `partial` is what they saw; the API saved it.
+export class StoppedError extends Error {
+  constructor(
+    readonly partial: string,
+    readonly conversationId: string | null,
+  ) {
+    super("stopped");
+    this.name = "StoppedError";
+  }
+}
+
+export interface StreamOptions {
+  onDelta: (text: string) => void;
+  signal?: AbortSignal;
+}
+
+// Splits the response body into Server-Sent Events as they arrive (3.5).
+async function* readEvents(body: ReadableStream<Uint8Array>): AsyncGenerator<{ event: string; data: any }> {
+  const reader = body.getReader();
+  const decoder = new TextDecoder();
+  let buffer = "";
+  for (;;) {
+    const { value, done } = await reader.read();
+    if (done) break;
+    buffer += decoder.decode(value, { stream: true });
+    let end: number;
+    while ((end = buffer.indexOf("\n\n")) !== -1) {
+      const block = buffer.slice(0, end);
+      buffer = buffer.slice(end + 2);
+      let event = "message";
+      let data = "";
+      for (const line of block.split("\n")) {
+        if (line.startsWith("event:")) event = line.slice(6).trim();
+        else if (line.startsWith("data:")) data += line.slice(5).trim();
+      }
+      if (data) yield { event, data: JSON.parse(data) };
+    }
+  }
+}
+
+// The streaming version of sendChat (3.5): the reply arrives word by word through
+// `onDelta`, and `signal` stops it. Resolves with the full reply when done.
+export async function streamChat(
+  conversationId: string | null,
+  message: string,
+  { onDelta, signal }: StreamOptions,
+): Promise<ChatReply> {
+  const timeout = AbortSignal.timeout(REQUEST_TIMEOUT_MS);
+  const combined = signal ? AbortSignal.any([signal, timeout]) : timeout;
+  let id: string | null = conversationId;
+  let text = "";
+  let res: Response;
+  try {
+    res = await fetch("/api/chat/stream", {
+      method: "POST",
+      headers: { "content-type": "application/json", accept: "text/event-stream" },
+      body: JSON.stringify(conversationId ? { conversationId, message } : { message }),
+      signal: combined,
+    });
+  } catch (err) {
+    if (signal?.aborted) throw new StoppedError("", id);
+    const timedOut = err instanceof DOMException && err.name === "TimeoutError";
+    throw new ChatError(timedOut ? MESSAGES.timeout : MESSAGES.unavailable, null, err);
+  }
+
+  const type = res.headers.get("content-type") ?? "";
+  if (!res.ok || !type.includes("text/event-stream") || !res.body) {
+    // An error before the stream started (or a server without streaming): plain JSON.
+    const body = await res.json().catch(() => null);
+    if (!res.ok) {
+      const savedIn = typeof body?.conversationId === "string" ? body.conversationId : null;
+      throw new ChatError(messageForStatus(res.status), res.status, body?.detail, savedIn);
+    }
+    if (typeof body?.reply !== "string" || typeof body?.conversationId !== "string") {
+      throw new ChatError(MESSAGES.unknown, res.status, body);
+    }
+    onDelta(body.reply);
+    return { conversationId: body.conversationId, reply: body.reply };
+  }
+
+  try {
+    for await (const { event, data } of readEvents(res.body)) {
+      if (event === "meta" && typeof data?.conversationId === "string") id = data.conversationId;
+      else if (event === "delta" && typeof data?.text === "string") {
+        text += data.text;
+        onDelta(data.text);
+      } else if (event === "done") return { conversationId: data?.conversationId ?? id ?? "", reply: text };
+      else if (event === "error") {
+        const status = typeof data?.status === "number" ? data.status : 502;
+        throw new ChatError(messageForStatus(status), status, data?.detail, id, text);
+      }
+    }
+  } catch (err) {
+    if (signal?.aborted) throw new StoppedError(text, id);
+    if (err instanceof ChatError) throw err;
+    const timedOut = timeout.aborted;
+    throw new ChatError(timedOut ? MESSAGES.timeout : MESSAGES.unavailable, null, err, id, text);
+  }
+  if (signal?.aborted) throw new StoppedError(text, id);
+  throw new ChatError(MESSAGES.unavailable, null, "stream ended early", id, text);
 }
 
 // Loads a saved chat (2.7). Returns null when the chat no longer exists

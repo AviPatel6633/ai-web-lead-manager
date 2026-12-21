@@ -116,3 +116,16 @@ button.secondary {
   color: white;
   cursor: default;
 }
+
+/* A reply that is still streaming in (3.5): a blinking caret after the text. */
+.message.streaming::after {
+  content: "▍";
+  margin-left: 2px;
+  animation: blink 1s steps(2, start) infinite;
+}
+
+@keyframes blink {
+  to {
+    visibility: hidden;
+  }
+}

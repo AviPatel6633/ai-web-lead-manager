@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type FormEvent } from "react";
-import { ChatError, MESSAGES, loadConversation, sendChat, type ChatMessage } from "./api";
+import { ChatError, MESSAGES, StoppedError, loadConversation, streamChat, type ChatMessage } from "./api";
 import {
   forgetChat,
   loadChats,
@@ -23,6 +23,9 @@ export function App() {
   const [opening, setOpening] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [slow, setSlow] = useState(false);
+  // The reply as it streams in (3.5), and how to stop it.
+  const [streaming, setStreaming] = useState<string | null>(null);
+  const stopRef = useRef<AbortController | null>(null);
 
   useEffect(() => {
     if (!loading) return;
@@ -90,12 +93,33 @@ export function App() {
     setInput("");
     setError(null);
     setLoading(true);
+    setStreaming("");
+    const stop = new AbortController();
+    stopRef.current = stop;
     try {
-      const { conversationId: id, reply } = await sendChat(conversationId, text);
+      const { conversationId: id, reply } = await streamChat(conversationId, text, {
+        onDelta: (piece) => setStreaming((shown) => (shown ?? "") + piece),
+        signal: stop.signal,
+      });
       selectChat(id);
       setChats(rememberChat(id, firstMessage));
       setMessages([...history, { role: "assistant", content: reply }]);
     } catch (err) {
+      const keptIn = err instanceof StoppedError || err instanceof ChatError ? err.conversationId : null;
+      const partial = err instanceof StoppedError || err instanceof ChatError ? err.partial : "";
+      if (err instanceof StoppedError || partial) {
+        // Stopped, or failed after some words: the API saved both turns, so they stay.
+        if (keptIn) {
+          selectChat(keptIn);
+          setChats(rememberChat(keptIn, firstMessage));
+        }
+        setMessages(partial ? [...history, { role: "assistant", content: partial }] : history);
+        if (err instanceof ChatError) {
+          console.error("Chat request failed:", err.detail);
+          setError(err.message);
+        }
+        return;
+      }
       // Take the unanswered turn off the screen and put the text back. The API
       // has already saved it (D6): sending it again won't save it twice.
       setMessages(messages);
@@ -113,6 +137,8 @@ export function App() {
       console.error("Chat request failed:", err instanceof ChatError ? err.detail : err);
       setError(err instanceof ChatError ? err.message : MESSAGES.unknown);
     } finally {
+      stopRef.current = null;
+      setStreaming(null);
       setLoading(false);
     }
   }
@@ -151,7 +177,8 @@ export function App() {
             {m.content}
           </li>
         ))}
-        {loading && (
+        {loading && streaming && <li className="message assistant streaming">{streaming}</li>}
+        {loading && !streaming && (
           <li className="message assistant pending">
             {slow ? "Still thinking… this is taking longer than usual." : "Thinking…"}
           </li>
@@ -178,9 +205,15 @@ export function App() {
           rows={2}
           disabled={busy}
         />
-        <button type="submit" disabled={busy || !input.trim()}>
-          Send
-        </button>
+        {loading ? (
+          <button type="button" className="secondary" onClick={() => stopRef.current?.abort()}>
+            Stop
+          </button>
+        ) : (
+          <button type="submit" disabled={busy || !input.trim()}>
+            Send
+          </button>
+        )}
       </form>
     </main>
   );
