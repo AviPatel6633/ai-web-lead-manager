@@ -5,6 +5,7 @@ import type { Config } from "../config.js";
 import type { Pool } from "../db/pool.js";
 import { withTransaction } from "../db/transaction.js";
 import { estimateTokens, toHistory, type HistoryTurn } from "./history.js";
+import { formatSse, readSse } from "./sse.js";
 import {
   conversationExists,
   createConversation,
@@ -58,8 +59,40 @@ function isUsage(u: unknown): u is CallUsage {
     typeof x === "object" && x !== null &&
     typeof x.task === "string" && typeof x.model === "string" &&
     Number.isInteger(x.input_tokens) && Number.isInteger(x.output_tokens) &&
-    typeof x.cost_usd === "number" && Number.isInteger(x.latency_ms)
+    typeof x.cost_usd === "number" && Number.isInteger(x.latency_ms) &&
+    (x.provider === undefined || ["anthropic", "openai", "ollama"].includes(x.provider as string)) &&
+    (x.time_to_first_token_ms === undefined || x.time_to_first_token_ms === null ||
+      Number.isInteger(x.time_to_first_token_ms))
   );
+}
+
+// The first streamed event (Phase 3, S4): enough to cost a reply that was stopped early.
+interface StreamStartInfo {
+  provider: string;
+  model: string;
+  input_tokens: number | null;
+  price_input_per_mtok: number | null;
+  price_output_per_mtok: number | null;
+}
+
+// The LLM call for a reply that ended early (Stop pressed, or an error after
+// some tokens): input tokens from `start`, output tokens estimated (G4).
+export function partialUsage(start: StreamStartInfo | null, text: string, startedAt: number): CallUsage | null {
+  if (!start) return null;
+  const inputTokens = start.input_tokens ?? 0;
+  const outputTokens = estimateTokens(text);
+  const cost =
+    ((start.price_input_per_mtok ?? 0) * inputTokens + (start.price_output_per_mtok ?? 0) * outputTokens) /
+    1_000_000;
+  return {
+    task: "chat",
+    provider: start.provider,
+    model: start.model,
+    input_tokens: inputTokens,
+    output_tokens: outputTokens,
+    cost_usd: cost,
+    latency_ms: Math.round(performance.now() - startedAt),
+  };
 }
 
 // The AI service's answer is checked before anything is saved from it.
@@ -80,6 +113,61 @@ function withId(body: object, conversationId: string | null): object {
   return conversationId ? { ...body, conversationId } : body;
 }
 
+interface Turn {
+  conversationId: string;
+  summary: string;
+  history: HistoryTurn[];
+}
+
+type TurnResult = Turn | { status: number; body: object };
+
+// Step 1 of every chat turn: save the visitor's message first (D6), then load
+// the history (D4). Shared by /chat and /chat/stream.
+async function beginTurn(db: Pool, input: { conversationId: string | null; message: string }): Promise<TurnResult> {
+  let conversationId = input.conversationId;
+  try {
+    if (conversationId === null) {
+      conversationId = await createConversation(db);
+    } else if (!(await conversationExists(db, conversationId))) {
+      return { status: 404, body: { detail: "Conversation not found" } };
+    }
+    await saveVisitorMessage(db, conversationId, input.message);
+    const saved = await loadHistory(db, conversationId);
+    return { conversationId, summary: saved.summary, history: toHistory(saved.messages) };
+  } catch (err) {
+    console.error("Database error before calling the AI service:", err);
+    return { status: 503, body: withId({ detail: "Database unavailable" }, conversationId) };
+  }
+}
+
+function aiRequestBody(turn: Turn): string {
+  return JSON.stringify({
+    summary: turn.summary,
+    messages: turn.history.map(({ role, content, tokens }) => ({ role, content, tokens })),
+  });
+}
+
+// Step 3: the reply, its LLM calls and any new summary, saved together.
+async function saveTurn(db: Pool, turn: Turn, ai: AiReply): Promise<void> {
+  let summaryUpdate: { text: string; throughId: string } | null = null;
+  if (ai.summary) {
+    const covered = turn.history[ai.summary.covers - 1];
+    if (covered) summaryUpdate = { text: ai.summary.text, throughId: covered.lastId };
+    else console.error(`AI summary covers ${ai.summary.covers} turns, but only ${turn.history.length} were sent`);
+  }
+  const chatCall = ai.usage.find((u) => u.task === "chat");
+  await withTransaction(db, (client) =>
+    saveReply(client, {
+      conversationId: turn.conversationId,
+      reply: ai.reply,
+      // G4: a reply's size is exact: the chat call's output tokens.
+      replyTokens: chatCall?.output_tokens ?? estimateTokens(ai.reply),
+      usage: ai.usage,
+      summary: summaryUpdate,
+    }),
+  );
+}
+
 export function chatRouter({ config, db, fetch: fetchFn }: ChatDeps): Router {
   const router = Router();
 
@@ -91,26 +179,12 @@ export function chatRouter({ config, db, fetch: fetchFn }: ChatDeps): Router {
     }
 
     // 1. Save the visitor's message first (D6), then load the history (D4).
-    let conversationId = input.conversationId;
-    let summary = "";
-    let history: HistoryTurn[] = [];
-    try {
-      if (conversationId === null) {
-        conversationId = await createConversation(db);
-      } else if (!(await conversationExists(db, conversationId))) {
-        res.status(404).json({ detail: "Conversation not found" });
-        return;
-      }
-      await saveVisitorMessage(db, conversationId, input.message);
-      const saved = await loadHistory(db, conversationId);
-      summary = saved.summary;
-      history = toHistory(saved.messages);
-    } catch (err) {
-      console.error("Database error before calling the AI service:", err);
-      res.status(503).json(withId({ detail: "Database unavailable" }, conversationId));
+    const turn = await beginTurn(db, input);
+    if ("status" in turn) {
+      res.status(turn.status).json(turn.body);
       return;
     }
-    const id = conversationId as string; // set in the try block above
+    const id = turn.conversationId;
 
     // 2. Ask the AI service for the reply.
     let upstream: globalThis.Response;
@@ -118,10 +192,7 @@ export function chatRouter({ config, db, fetch: fetchFn }: ChatDeps): Router {
       upstream = await fetchFn(`${config.aiServiceUrl}/chat`, {
         method: "POST",
         headers: { "content-type": "application/json" },
-        body: JSON.stringify({
-          summary,
-          messages: history.map(({ role, content, tokens }) => ({ role, content, tokens })),
-        }),
+        body: aiRequestBody(turn),
         signal: AbortSignal.timeout(config.aiServiceTimeoutMs),
       });
     } catch (err) {
@@ -158,24 +229,8 @@ export function chatRouter({ config, db, fetch: fetchFn }: ChatDeps): Router {
     }
 
     // 3. Save the reply, its LLM calls and any new summary together.
-    let summaryUpdate: { text: string; throughId: string } | null = null;
-    if (ai.summary) {
-      const covered = history[ai.summary.covers - 1];
-      if (covered) summaryUpdate = { text: ai.summary.text, throughId: covered.lastId };
-      else console.error(`AI summary covers ${ai.summary.covers} turns, but only ${history.length} were sent`);
-    }
-    const chatCall = ai.usage.find((u) => u.task === "chat");
     try {
-      await withTransaction(db, (client) =>
-        saveReply(client, {
-          conversationId: id,
-          reply: ai.reply,
-          // G4: a reply's size is exact: the chat call's output tokens.
-          replyTokens: chatCall?.output_tokens ?? estimateTokens(ai.reply),
-          usage: ai.usage,
-          summary: summaryUpdate,
-        }),
-      );
+      await saveTurn(db, turn, ai);
     } catch (err) {
       console.error("Database error saving the reply:", err);
       res.status(503).json(withId({ detail: "Database unavailable" }, id));
@@ -183,6 +238,137 @@ export function chatRouter({ config, db, fetch: fetchFn }: ChatDeps): Router {
     }
 
     res.json({ conversationId: id, reply: ai.reply });
+  });
+
+  // The streaming chat turn (3.4, design S1-S5): the same steps as /chat, but the
+  // reply is forwarded to the browser chunk by chunk as Server-Sent Events.
+  router.post("/chat/stream", async (req: Request, res: Response) => {
+    const input = parseChatInput(req.body);
+    if ("error" in input) {
+      res.status(422).json({ detail: input.error });
+      return;
+    }
+    const turn = await beginTurn(db, input);
+    if ("status" in turn) {
+      res.status(turn.status).json(turn.body);
+      return;
+    }
+    const id = turn.conversationId;
+
+    // From here on the answer is an event stream; errors become `error` events.
+    res.status(200);
+    res.setHeader("content-type", "text/event-stream; charset=utf-8");
+    res.setHeader("cache-control", "no-cache, no-transform");
+    res.setHeader("x-accel-buffering", "no"); // nginx and similar proxies: don't buffer
+    res.flushHeaders();
+    const send = (event: string, data: unknown) => {
+      if (!res.writableEnded) res.write(formatSse(event, data));
+    };
+    send("meta", { conversationId: id });
+
+    // Stop pressed (or the tab closed): abort the AI service call, which closes
+    // the provider stream so no more tokens are billed (S4).
+    const upstreamAbort = new AbortController();
+    let finished = false;
+    res.on("close", () => {
+      if (!finished) upstreamAbort.abort(new DOMException("client closed", "AbortError"));
+    });
+    const timeout = setTimeout(
+      () => upstreamAbort.abort(new DOMException("timed out", "TimeoutError")),
+      config.aiServiceTimeoutMs,
+    );
+
+    const startedAt = performance.now();
+    let start: StreamStartInfo | null = null;
+    let text = "";
+
+    const savePartial = async (why: string) => {
+      if (!text) return;
+      const usage = partialUsage(start, text, startedAt);
+      try {
+        await saveTurn(db, turn, { reply: text, usage: usage ? [usage] : [] });
+      } catch (err) {
+        console.error(`Database error saving a partial reply (${why}):`, err);
+      }
+    };
+    const fail = (status: number, detail: string) => {
+      send("error", { status, detail, conversationId: id });
+    };
+
+    try {
+      const upstream = await fetchFn(`${config.aiServiceUrl}/chat/stream`, {
+        method: "POST",
+        headers: { "content-type": "application/json", accept: "text/event-stream" },
+        body: aiRequestBody(turn),
+        signal: upstreamAbort.signal,
+      });
+      if (!upstream.ok || !upstream.body) {
+        let detail = "AI service unavailable";
+        try {
+          const body = (await upstream.json()) as { detail?: unknown };
+          if (typeof body?.detail === "string") detail = body.detail;
+        } catch {
+          // not JSON: keep the generic detail
+        }
+        if (upstream.status >= 500) console.error(`AI service stream returned ${upstream.status}: ${detail}`);
+        fail(upstream.status >= 400 ? upstream.status : 502, detail);
+        return;
+      }
+
+      for await (const ev of readSse(upstream.body)) {
+        const data = ev.data as Record<string, unknown>;
+        if (ev.event === "start") {
+          start = data as unknown as StreamStartInfo;
+        } else if (ev.event === "delta" && typeof data?.text === "string") {
+          text += data.text;
+          send("delta", { text: data.text });
+        } else if (ev.event === "done") {
+          const ai = parseAiReply(data);
+          if (!ai) {
+            console.error("AI service stream ended with an unexpected body:", data);
+            await savePartial("bad done event");
+            fail(502, "AI service returned an invalid response");
+            return;
+          }
+          try {
+            await saveTurn(db, turn, ai);
+          } catch (err) {
+            console.error("Database error saving the reply:", err);
+            fail(503, "Database unavailable");
+            return;
+          }
+          finished = true;
+          send("done", { conversationId: id });
+          return;
+        } else if (ev.event === "error") {
+          const status = Number.isInteger(data?.status) ? (data.status as number) : 502;
+          await savePartial("error after tokens");
+          fail(status, typeof data?.detail === "string" ? data.detail : "LLM request failed");
+          return;
+        }
+      }
+      // The stream ended without done or error.
+      await savePartial("stream cut off");
+      fail(502, "AI service stream ended early");
+    } catch (err) {
+      const reason = upstreamAbort.signal.reason as DOMException | undefined;
+      if (reason?.name === "TimeoutError") {
+        console.error(`AI service stream timed out after ${config.aiServiceTimeoutMs} ms`);
+        await savePartial("timeout");
+        fail(504, "AI service timed out");
+      } else if (reason?.name === "AbortError") {
+        // The visitor pressed Stop: keep what they saw, so the chat stays consistent.
+        await savePartial("stopped by the visitor");
+      } else {
+        console.error("AI service stream failed:", err);
+        await savePartial("connection lost");
+        fail(502, "AI service unavailable");
+      }
+    } finally {
+      finished = true;
+      clearTimeout(timeout);
+      if (!res.writableEnded) res.end();
+    }
   });
 
   // A saved chat, so the page can show it again after a refresh (2.7).

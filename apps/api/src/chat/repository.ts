@@ -68,11 +68,14 @@ export async function loadHistory(db: Db, conversationId: string): Promise<Saved
 // One LLM call as the AI service reports it (services/ai LLMUsage).
 export interface CallUsage {
   task: string;
+  // Which provider answered (Phase 3); older AI services leave it out.
+  provider?: string;
   model: string;
   input_tokens: number;
   output_tokens: number;
   cost_usd: number;
   latency_ms: number;
+  time_to_first_token_ms?: number | null;
 }
 
 export interface ReplyToSave {
@@ -97,8 +100,9 @@ export async function saveReply(client: PoolClient, r: ReplyToSave): Promise<str
   for (const u of r.usage) {
     await client.query(
       `insert into llm_calls
-         (conversation_id, message_id, task, model, input_tokens, output_tokens, cost_usd, latency_ms)
-       values ($1, $2, $3, $4, $5, $6, $7, $8)`,
+         (conversation_id, message_id, task, model, input_tokens, output_tokens, cost_usd, latency_ms,
+          provider, time_to_first_token_ms)
+       values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)`,
       [
         r.conversationId,
         // The chat call produced this reply; a summary call produced no message.
@@ -109,6 +113,8 @@ export async function saveReply(client: PoolClient, r: ReplyToSave): Promise<str
         u.output_tokens,
         u.cost_usd,
         u.latency_ms,
+        u.provider ?? "anthropic",
+        u.time_to_first_token_ms ?? null,
       ],
     );
   }
