@@ -1,0 +1,26 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Widget demo page</title>
+    <style>
+      body { font-family: system-ui, sans-serif; max-width: 720px; margin: 40px auto; padding: 0 16px; color: #1f2937; }
+      code { background: #f3f4f6; padding: 2px 6px; border-radius: 4px; }
+    </style>
+  </head>
+  <body>
+    <h1>Sample business website</h1>
+    <p>A stand-in for a customer's site, to try the chat widget in development (step 6.1).</p>
+    <p>Open this page as <code>/demo.html?siteKey=YOUR_SITE_KEY</code>. Create a website first
+      (<code>POST /api/websites</code>, see the run guide) to get a site key.</p>
+    <p>On a real site the widget is one line:
+      <code>&lt;script src="https://YOUR-DOMAIN/widget.js" data-site-key="..." async&gt;&lt;/script&gt;</code></p>
+    <script type="module">
+      import { mountWidget } from "/src/widget/widget.ts";
+      const siteKey = new URLSearchParams(location.search).get("siteKey");
+      if (siteKey) mountWidget({ siteKey, apiBase: location.origin });
+      else document.body.insertAdjacentHTML("beforeend", "<p><b>Add ?siteKey=... to the address.</b></p>");
+    </script>
+  </body>
+</html>
