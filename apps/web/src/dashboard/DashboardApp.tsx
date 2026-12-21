@@ -15,6 +15,7 @@ import { Conversation } from "./pages/Conversation";
 import { Analytics } from "./pages/Analytics";
 import { Experiments } from "./pages/Experiments";
 import { Assistant } from "./pages/Assistant";
+import { Integrations } from "./pages/Integrations";
 import { AdminPanel } from "./admin/AdminPanel";
 import "./dashboard.css";
 
@@ -33,6 +34,7 @@ const NAV: Array<{ path: string; label: string; page: (p: PageProps) => React.Re
   { path: "/app/knowledge", label: "Knowledge base", page: (p) => <Knowledge {...p} /> },
   { path: "/app/settings", label: "Business profile", page: (p) => <Settings {...p} /> },
   { path: "/app/team", label: "Team", page: (p) => <Team {...p} /> },
+  { path: "/app/integrations", label: "Integrations", page: (p) => <Integrations {...p} /> },
   { path: "/app/usage", label: "Usage", page: (p) => <Usage {...p} /> },
 ];
 

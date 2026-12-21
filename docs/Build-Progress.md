@@ -102,6 +102,16 @@ I CODE steps are written by Claude. Practice packs, per-phase rebuilds, bug hunt
 | 8.7 A/B test two prompt versions | Done | experiments, z-test, CI, sample size |
 | 8.8 pandas notebook | Done; run on PC with real data | services/ai/notebooks/analysis.ipynb, `npm run export-csv` |
 | 8.9 Phase 8 demo | Skipped (owner records demos) | |
+| 9.0 Design doc | Done | docs/Phase-9-Design.md |
+| 9.1 Hand-written tool-use loop | Done | services/ai/app/agent/loop.py |
+| 9.2 Step limit, tool errors, input validation | Done | 8 steps, 5 calls a step, pydantic inputs |
+| 9.3 Human approval before sending | Done | drafts wait in agent_actions; Assistant page |
+| 9.4 Framework rebuild + comparison | Done | app/agent/graph.py (LangGraph), docs/Agent-Framework-Comparison.md |
+| 9.5 MCP server | Done | `npm run mcp` |
+| 9.6 Agent evals | Done; run on PC | 10 tasks, `python -m evals.run_agent` |
+| 9.7 Webhooks | Done | lead.created, signed, retried, SSRF guard |
+| 9.8 HubSpot via OAuth | Done; connect on PC with a HubSpot developer account | encrypted tokens, contact sync |
+| 9.9 Phase 9 demo | Skipped (owner records demos) | |
 
 ## Decisions made while building
 
@@ -139,10 +149,14 @@ Defaults picked where the design left a choice; the owner can change any of them
 | B7a | Tracing is OpenTelemetry over OTLP, off by default; prompts and replies are not put in spans | 8.4 |
 | B7b | A/B tests compare the qualified-lead rate; no verdict under 100 conversations per variant | 8.7 |
 | B7c | Feedback exports go to a git-ignored file because they hold real visitor messages | 8.6 |
+| B8 | The assistant keeps the hand-written loop by default; LangGraph is available with engine=graph | 9.4 |
+| B8a | The assistant only proposes emails; a member approves each; EMAIL_PROVIDER=log by default | 9.3 |
+| B8b | Webhooks and HubSpot fire on lead creation only (not on every re-extraction) | 9.7, 9.8 |
+| B8c | The MCP server is read-only and runs over stdio per organization | 9.5 |
 
 ## What's next
 
-Phase 9, step 9.0 (agent tools, approvals and integrations).
+Phase 10, step 10.0 (cost, performance and the model lab).
 
 ## Questions for the owner
 

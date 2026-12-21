@@ -177,3 +177,20 @@ describe("assistant page (9.3)", () => {
     expect(JSON.parse(String((approve[1] as RequestInit).body))).toEqual({ subject: "Your Candle Co shop", body: "Hi Asha..." });
   });
 });
+
+describe("integrations page (9.7, 9.8)", () => {
+  it("adds a webhook and shows its secret once", async () => {
+    fakeApi({
+      "GET /api/auth/me": [200, { ...ME, org: { ...ME.org, features: { webhooks: true, crm: true } } }],
+      "GET /api/app/integrations": [200, { hubspot: { configured: true, connected: false } }],
+      "GET /api/app/webhooks": [200, { webhooks: [] }],
+      "POST /api/app/webhooks": [201, { id: "w1", secret: "whsec_abc" }],
+    });
+    navigate("/app/integrations");
+    render(<DashboardApp />);
+    expect(await screen.findByText("Connect HubSpot")).toBeTruthy();
+    fireEvent.change(screen.getByLabelText("Endpoint (https)"), { target: { value: "https://hooks.example.com/x" } });
+    fireEvent.click(screen.getByText("Add webhook"));
+    expect(await screen.findByText("whsec_abc")).toBeTruthy();
+  });
+});
