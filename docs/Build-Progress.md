@@ -68,6 +68,19 @@ I CODE steps are written by Claude. Practice packs, per-phase rebuilds, bug hunt
 | 5.10 Retrieval evals | Done; real numbers on PC | `python -m evals.run_retrieval` |
 | 5.11 Search as a tool | Done | KNOWLEDGE_MODE=tool |
 | 5.12 Phase 5 demo | Skipped (owner records demos) | |
+| 6.0 Design doc + threat model | Done | docs/Phase-6-Design.md |
+| 6.1 Embeddable widget | Done | apps/web/src/widget, `widget.js`, demo.html |
+| 6.2 Websites + site keys | Done | migration 005, /api/websites |
+| 6.3 Public widget API | Done | /api/public/:siteKey/... |
+| 6.4 CORS per website | Done | allowed_origins |
+| 6.5 Rate limits | Done | per IP and per site, Redis or memory |
+| 6.6 Prompt injection tests | Done; run on PC | evals/golden/injection.jsonl, `python -m evals.run_injection` |
+| 6.7 Indirect injection | Done | excerpts and attachments cleaned and flagged |
+| 6.8 Moderation | Done | MODERATION=heuristic (default), llm or off |
+| 6.9 PII redaction in logs | Done | Python and Node log lines |
+| 6.10 Output checks | Done | invented prices and prompt leaks replaced; `replace` stream event |
+| 6.11 Attachments (image or PDF) | Done | /attachments, attach button in the widget |
+| 6.12 Phase 6 demo | Skipped (owner records demos) | |
 
 ## Decisions made while building
 
@@ -90,10 +103,16 @@ Defaults picked where the design left a choice; the owner can change any of them
 | B4a | Heading chunking is the default (~800 chars); the fake-embedding eval can't tell strategies apart, so re-run 5.10 with Voyage before changing it | 5.3, 5.10 |
 | B4b | KNOWLEDGE_MODE=always by default (search before every reply); tool mode uses a small structured decision call instead of a native tool loop, so it works on all providers and with streaming | 5.9, 5.11 |
 | B4c | Uploads are base64 JSON (10 MB cap) behind ADMIN_TOKEN; files on disk in UPLOAD_DIR (object storage in Phase 11) | 5.2 |
+| B5 | Site keys are public (`site_` + 24 hex); websites are managed with ADMIN_TOKEN until sign-in | 6.2 |
+| B5a | Rate limits 20 messages a minute per visitor IP and 300 per website | 6.5 |
+| B5b | Injection patterns only flag a turn; the reply still comes from the hardened prompt, and output checks decide what is shown | 6.6 |
+| B5c | A reply with a price not found in the excerpts or the visitor's own (non-steering) message is replaced with a hand-over to the team | 6.10 |
+| B5d | Moderation is a free word list by default; MODERATION=llm adds a small structured call per message | 6.8 |
+| B5e | Attachments: PNG, JPEG, WebP, GIF or PDF up to 5 MB; text-based PDFs skip the model | 6.11 |
 
 ## What's next
 
-Phase 6, step 6.0 (widget, site keys, threat model).
+Phase 7, step 7.0 (sign-in and organizations).
 
 ## Questions for the owner
 
