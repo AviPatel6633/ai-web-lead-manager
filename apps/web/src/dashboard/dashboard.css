@@ -80,3 +80,6 @@ ol.funnel li span { position: absolute; inset: 0 auto 0 0; background: #ccfbf1; 
 .table.compact th, .table.compact td { padding: 6px 10px; }
 @media (max-width: 900px) { .split { grid-template-columns: 1fr; } }
 .chip-button { font-size: 13px; padding: 4px 10px; border-radius: 999px; background: #f0fdfa; border-color: #99f6e4; }
+
+.danger { background: #b42318; color: #fff; border: none; border-radius: 6px; padding: 6px 12px; cursor: pointer; }
+.form.inline { display: flex; gap: 8px; align-items: flex-end; flex-wrap: wrap; }

@@ -67,6 +67,7 @@ variable "app_settings" {
     EMAIL_PROVIDER            = "log"
     CONVERSATION_IDLE_MINUTES = "10"
     DAILY_SPEND_ALERT_USD     = "5"
+    DATA_RETENTION_DAYS       = "365"
   }
 }
 

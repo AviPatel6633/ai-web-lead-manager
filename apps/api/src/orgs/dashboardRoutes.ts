@@ -2,6 +2,7 @@
 // member of an organization, and every query runs through withTenant, so
 // row-level security keeps it inside that organization (7.3).
 import { latencyReport } from "../analytics/latency.js";
+import { addPrivacyRoutes } from "../privacy/routes.js";
 import express, { Router, type Request, type Response } from "express";
 import type { Config } from "../config.js";
 import type { Pool, PoolClient } from "../db/pool.js";
@@ -220,6 +221,8 @@ export function dashboardRouter(deps: DashboardDeps): Router {
   addAgentRoutes(router, { config, db, fetch: deps.fetch ?? fetch });
   addWebhookRoutes(router, { db, queue: deps.queue, checkUrl: deps.checkWebhookUrl });
   addIntegrationRoutes(router, { config, db, fetch: deps.fetch ?? fetch, queue: deps.queue });
+  // 11.8: erase a chat or a person, retention and the erasure log.
+  addPrivacyRoutes(router, { config, db });
 
   // --- 10.3 How long visitors wait: p50/p95 against the latency budget ---
   router.get("/latency", viewer, tenant(db, async (req, res, client) => {

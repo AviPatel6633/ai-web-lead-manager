@@ -16,6 +16,9 @@ export interface BusinessSettings {
   fallbackContact?: string;
   // Never say or do these (one per line), on top of the built-in rules.
   avoid?: string;
+  // 11.8: days a chat (and its lead) is kept after its last message; empty =
+  // DATA_RETENTION_DAYS (365).
+  retentionDays?: number;
 }
 
 const RULES: Record<keyof BusinessSettings, (v: unknown) => unknown> = {
@@ -25,6 +28,7 @@ const RULES: Record<keyof BusinessSettings, (v: unknown) => unknown> = {
   products: TEXT(4000),
   fallbackContact: TEXT(200),
   avoid: TEXT(1000),
+  retentionDays: (v) => (Number.isInteger(v) && (v as number) >= 30 && (v as number) <= 3650 ? v : undefined),
 };
 
 export function cleanBusinessSettings(input: unknown): BusinessSettings {

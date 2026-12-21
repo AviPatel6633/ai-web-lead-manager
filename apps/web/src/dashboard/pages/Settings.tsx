@@ -3,6 +3,7 @@ import { api } from "../api";
 import type { PageProps } from "../DashboardApp";
 import { useApi } from "../useApi";
 import { ChangePassword } from "./ChangePassword";
+import { PrivacySettings } from "./Privacy";
 
 interface Business {
   about?: string;
@@ -87,6 +88,7 @@ export function Settings({ can }: PageProps) {
         {saved && <p className="muted">{saved}</p>}
         {!readOnly && <button className="primary" type="submit">Save</button>}
       </form>
+      <PrivacySettings can={can} />
       <ChangePassword />
     </>
   );

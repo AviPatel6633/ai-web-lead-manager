@@ -115,6 +115,7 @@ services:
       # Phase 10 and 11: alerts and data retention.
       ALERT_EMAIL: ${ALERT_EMAIL:-}
       DAILY_SPEND_ALERT_USD: ${DAILY_SPEND_ALERT_USD:-5}
+      DATA_RETENTION_DAYS: ${DATA_RETENTION_DAYS:-365}
       OTEL_EXPORTER_OTLP_ENDPOINT: ${OTEL_EXPORTER_OTLP_ENDPOINT:-}
       OTEL_SERVICE_NAME: lead-api
     healthcheck:

@@ -74,6 +74,8 @@ export interface Config {
   dailySpendAlertUsd?: number;
   // 11.6: the backup service's status file; the worker alerts when it is old or failed.
   backupStatusFile?: string;
+  // 11.8: days a chat is kept after its last message, unless its business sets its own.
+  dataRetentionDays?: number;
 }
 
 function readNumber(name: string, fallback: number): number {
@@ -145,5 +147,6 @@ export function loadConfig(): Config {
     alertEmail: process.env.ALERT_EMAIL ?? "",
     dailySpendAlertUsd: readNumber("DAILY_SPEND_ALERT_USD", 5),
     backupStatusFile: process.env.BACKUP_STATUS_FILE ?? "",
+    dataRetentionDays: readNumber("DATA_RETENTION_DAYS", 365),
   };
 }

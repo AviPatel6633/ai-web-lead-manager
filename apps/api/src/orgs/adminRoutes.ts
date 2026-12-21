@@ -1,6 +1,8 @@
 // The super-admin panel's API (7.8): /api/admin/*. For whoever runs the product:
 // onboard organizations, set their limits and features, see every website.
 // Runs as the owner role (no RLS), so it is only for users marked super-admin.
+import { deleteFiles } from "../privacy/erase.js";
+import { DEFAULT_ORG_ID } from "./constants.js";
 import { Router, type Request, type Response } from "express";
 import type { Config } from "../config.js";
 import type { Pool } from "../db/pool.js";
@@ -70,6 +72,34 @@ export function adminRouter({ config, db }: { config: Config; db: Pool }): Route
       return { id: orgId, invite };
     });
     res.status(201).json(result);
+  });
+
+  // 11.8: a business that stops using the product is deleted with everything it
+  // had (cascade), and its files. The body must repeat the slug, as a check.
+  router.delete("/orgs/:id", async (req: Request, res: Response) => {
+    const id = String(req.params.id);
+    const org = UUID.test(id) ? await getOrg(db, id) : null;
+    if (!org) {
+      res.status(404).json({ detail: "Organization not found" });
+      return;
+    }
+    if (id === DEFAULT_ORG_ID) {
+      res.status(409).json({ detail: "The Default organization can't be deleted" });
+      return;
+    }
+    if (req.body?.confirm !== org.slug) {
+      res.status(422).json({ detail: `Send {"confirm": "${org.slug}"} to delete this organization and all its data` });
+      return;
+    }
+    const files = (await db.query<{ path: string }>(
+      `select a.storage_path as path from attachments a join conversations c on c.id = a.conversation_id where c.org_id = $1
+       union all select storage_path from documents where org_id = $1`,
+      [id],
+    )).rows.map((r) => r.path);
+    await db.query("delete from organizations where id = $1", [id]);
+    const deleted = await deleteFiles(files);
+    console.log(`Organization ${org.slug} deleted with ${deleted} files`);
+    res.status(204).end();
   });
 
   router.patch("/orgs/:id", async (req: Request, res: Response) => {

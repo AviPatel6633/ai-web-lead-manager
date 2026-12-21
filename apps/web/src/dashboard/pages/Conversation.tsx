@@ -6,6 +6,7 @@ import type { PageProps } from "../DashboardApp";
 import { Link } from "../router";
 import { useApi } from "../useApi";
 import { STATUSES } from "./Leads";
+import { DeleteConversation } from "./Privacy";
 
 interface ConversationData {
   conversation: { id: string; status: string; page_url: string | null; created_at: string; website: string | null; variant: string | null };
@@ -76,6 +77,7 @@ export function Conversation({ can, id }: PageProps & { id: string }) {
         {c.page_url && <> · started on <a href={c.page_url} target="_blank" rel="noreferrer">{new URL(c.page_url).pathname}</a></>}
         {c.variant && <> · A/B variant {c.variant}</>} · cost {money(data.costUsd)}
       </p>
+      {can("admin") && <DeleteConversation id={id} />}
       <div className="split">
         <section className="card transcript" aria-label="Transcript">
           {data.messages.map((m) => (
