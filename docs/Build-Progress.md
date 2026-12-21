@@ -55,6 +55,19 @@ I CODE steps are written by Claude. Practice packs, per-phase rebuilds, bug hunt
 | 4.14 Batch re-scoring | Done | nightly at RESCORE_HOUR_UTC |
 | 4.15 First deploy | Files done; deploy is the owner's step | deploy/ (needs a server and a domain) |
 | 4.16 Phase 4 demo | Skipped (owner records demos) | |
+| 5.0 Design doc | Done | docs/Phase-5-Design.md |
+| 5.1 Cosine + top-k | Done | app/knowledge/vectors.py |
+| 5.2 Upload + parsing | Done | POST /api/documents; PDF, HTML, Markdown, text |
+| 5.3 Chunking strategies | Done; compare on PC with real embeddings | fixed / recursive / heading (default) |
+| 5.4 Embeddings in pgvector | Done | migration 004; Voyage, OpenAI or free fake |
+| 5.5 Background ingestion + Redis queue | Done | ingest_document job; RedisQueue when REDIS_URL is set |
+| 5.6 Vector search | Done | HNSW cosine |
+| 5.7 Hybrid search | Done | full text + vector, reciprocal rank fusion |
+| 5.8 Reranking | Done | Voyage rerank-2.5 or free lexical |
+| 5.9 Citations + "I don't know" | Done | numbered excerpts, messages.citations |
+| 5.10 Retrieval evals | Done; real numbers on PC | `python -m evals.run_retrieval` |
+| 5.11 Search as a tool | Done | KNOWLEDGE_MODE=tool |
+| 5.12 Phase 5 demo | Skipped (owner records demos) | |
 
 ## Decisions made while building
 
@@ -73,10 +86,14 @@ Defaults picked where the design left a choice; the owner can change any of them
 | B3b | Internal endpoints use an ADMIN_TOKEN bearer until sign-in (Phase 7) | 4.11 |
 | B3c | Batch re-scoring only redoes extraction; the brief and the status stay | 4.14 |
 | B3d | First deploy: one server, Caddy serves the pages and proxies /api | 4.15 |
+| B4 | Embeddings default to a free word-hash fake so everything runs with one key; set EMBEDDING_PROVIDER=voyage for real quality | 5.4 |
+| B4a | Heading chunking is the default (~800 chars); the fake-embedding eval can't tell strategies apart, so re-run 5.10 with Voyage before changing it | 5.3, 5.10 |
+| B4b | KNOWLEDGE_MODE=always by default (search before every reply); tool mode uses a small structured decision call instead of a native tool loop, so it works on all providers and with streaming | 5.9, 5.11 |
+| B4c | Uploads are base64 JSON (10 MB cap) behind ADMIN_TOKEN; files on disk in UPLOAD_DIR (object storage in Phase 11) | 5.2 |
 
 ## What's next
 
-Phase 5, step 5.0 (knowledge base: ingestion, search, eval plan).
+Phase 6, step 6.0 (widget, site keys, threat model).
 
 ## Questions for the owner
 
