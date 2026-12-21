@@ -12,6 +12,7 @@ import { authRouter } from "./auth/routes.js";
 import { adminRouter } from "./orgs/adminRoutes.js";
 import { dashboardRouter } from "./orgs/dashboardRoutes.js";
 import { agentInternalRouter } from "./agent/internalRoutes.js";
+import { integrationCallbackRouter } from "./integrations/routes.js";
 
 export interface AppDeps {
   config: Config;
@@ -49,6 +50,7 @@ export function createApp({ config, db, fetch: fetchFn = fetch, queue, limiter =
   app.use("/api/auth", authRouter({ config, db, limiter }));
   app.use("/api/app", dashboardRouter({ config, db, queue, fetch: fetchFn, checkWebhookUrl }));
   app.use("/api", agentInternalRouter({ config, db }));
+  app.use("/api", integrationCallbackRouter({ config, db, fetch: fetchFn, queue }));
   app.use("/api/admin", adminRouter({ config, db }));
 
   // POST /api/chat (and, from 2.7, reading a saved chat): src/chat/routes.ts.

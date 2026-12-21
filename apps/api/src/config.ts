@@ -55,6 +55,13 @@ export interface Config {
   emailProvider?: "log" | "resend";
   emailFrom?: string;
   resendApiKey?: string;
+  // 9.8: the HubSpot app's OAuth client, its redirect URL (default
+  // <APP_URL>/api/integrations/hubspot/callback), and the key that encrypts
+  // CRM tokens at rest (32 bytes as 64 hex characters).
+  hubspotClientId?: string;
+  hubspotClientSecret?: string;
+  hubspotRedirectUri?: string;
+  integrationsKey?: string;
 }
 
 function readNumber(name: string, fallback: number): number {
@@ -115,5 +122,9 @@ export function loadConfig(): Config {
     emailProvider: process.env.EMAIL_PROVIDER === "resend" ? "resend" : "log",
     emailFrom: process.env.EMAIL_FROM ?? "",
     resendApiKey: process.env.RESEND_API_KEY ?? "",
+    hubspotClientId: process.env.HUBSPOT_CLIENT_ID ?? "",
+    hubspotClientSecret: process.env.HUBSPOT_CLIENT_SECRET ?? "",
+    hubspotRedirectUri: process.env.HUBSPOT_REDIRECT_URI ?? "",
+    integrationsKey: process.env.INTEGRATIONS_KEY ?? "",
   };
 }

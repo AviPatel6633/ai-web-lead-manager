@@ -10,6 +10,7 @@ import { getDocument, replaceChunks, setDocumentStatus } from "../knowledge/repo
 import type { Job } from "./queue.js";
 import { queueOf, type JobQueue } from "./jobQueue.js";
 import { deliverWebhook } from "../webhooks/deliver.js";
+import { syncLead } from "../integrations/hubspot.js";
 import { afterLeadCreated } from "../leads/events.js";
 
 export interface JobDeps {
@@ -165,6 +166,9 @@ async function runJobOnce(deps: JobDeps, job: Job): Promise<void> {
       return;
     case "deliver_webhook":
       await deliverWebhook(deps.db, deps.fetch, String(job.payload.deliveryId), job);
+      return;
+    case "sync_crm":
+      await syncLead(deps, String(job.payload.leadId));
       return;
     case "rescore_batch":
       await rescoreBatch(deps);

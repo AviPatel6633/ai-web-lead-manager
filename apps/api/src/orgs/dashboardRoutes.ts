@@ -8,6 +8,7 @@ import { tenant } from "./tenantRoute.js";
 import { addLeadRoutes } from "./dashboardLeads.js";
 import { addAgentRoutes } from "../agent/dashboardRoutes.js";
 import { addWebhookRoutes } from "../webhooks/routes.js";
+import { addIntegrationRoutes } from "../integrations/routes.js";
 import type { JobQueue } from "../jobs/jobQueue.js";
 import { saveDocumentUpload } from "../knowledge/routes.js";
 import { csrfGuard, requireRole, requireUser, signedIn } from "../auth/middleware.js";
@@ -217,6 +218,7 @@ export function dashboardRouter(deps: DashboardDeps): Router {
   // Phase 9: the team's assistant and its drafts waiting for approval.
   addAgentRoutes(router, { config, db, fetch: deps.fetch ?? fetch });
   addWebhookRoutes(router, { db, queue: deps.queue, checkUrl: deps.checkWebhookUrl });
+  addIntegrationRoutes(router, { config, db, fetch: deps.fetch ?? fetch, queue: deps.queue });
 
   // --- Usage this month, per day and per task (7.6) ---
   router.get("/usage", viewer, tenant(db, async (_req, res, client) => {
