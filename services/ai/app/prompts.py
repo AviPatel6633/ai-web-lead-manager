@@ -142,6 +142,7 @@ PROMPT_VERSIONS = {
     "search_decision": "search_decision@v1",
     "attachment": "attachment@v1",
     "agent": "agent@v1",
+    "intent": "intent@v1",
 }
 
 # --- Visitor attachments (step 6.11) ---

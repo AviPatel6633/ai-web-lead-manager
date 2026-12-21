@@ -77,7 +77,10 @@ def fill_tool(tool: dict, messages: list[ChatMessage], task: str) -> dict:
         "brief": f"Visitor asked: {first[:100]}",
     }
     for key, spec in props.items():
-        if key in found:
+        if "enum" in spec:
+            # Keep to the tool's choices (intent: high/medium/low or buy/pricing/...).
+            out[key] = found.get(key) if found.get(key) in spec["enum"] else spec["enum"][0]
+        elif key in found:
             out[key] = found[key]
         elif spec.get("type") == "array":
             out[key] = []
