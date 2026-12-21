@@ -22,6 +22,41 @@ const TASKS: Record<string, string> = {
   agent: "Team assistant",
 };
 
+interface Pct { count: number; p50: number | null; p95: number | null }
+interface LatencyData {
+  days: number;
+  budget: { firstTokenMs: number; replyMs: number };
+  firstToken: Pct & { withinBudget: boolean | null };
+  reply: Pct & { withinBudget: boolean | null };
+  fromCache: number;
+}
+
+const seconds = (ms: number | null) => (ms === null ? "–" : `${(ms / 1000).toFixed(1)} s`);
+
+// 10.3: how long visitors waited this week, against the targets.
+function Speed() {
+  const { data } = useApi<LatencyData>("/api/app/latency?days=7");
+  if (!data || data.reply.count === 0) return null;
+  const row = (label: string, p: LatencyData["reply"], target: number) => (
+    <tr>
+      <td>{label}</td><td>{seconds(p.p50)}</td><td>{seconds(p.p95)}</td><td>{seconds(target)}</td>
+      <td>{p.withinBudget === null ? "–" : p.withinBudget ? "On target" : "Slower than target"}</td>
+    </tr>
+  );
+  return (
+    <>
+      <h2>Speed in the last {data.days} days</h2>
+      <table className="table">
+        <thead><tr><th>Wait</th><th>Typical</th><th>Slowest 5%</th><th>Target</th><th></th></tr></thead>
+        <tbody>
+          {row("First words of a reply", data.firstToken, data.budget.firstTokenMs)}
+          {row("Whole reply", data.reply, data.budget.replyMs)}
+        </tbody>
+      </table>
+    </>
+  );
+}
+
 export function Usage(_: PageProps) {
   const { data, error } = useApi<UsageData>("/api/app/usage");
   if (error) return <p className="error">{error}</p>;
@@ -36,6 +71,7 @@ export function Usage(_: PageProps) {
           Saved answers to common first questions: {data.answerCache.answers}, reused {data.answerCache.reused} times with no AI cost.
         </p>
       )}
+      <Speed />
       <h2>By kind of work</h2>
       <table className="table">
         <thead><tr><th>Work</th><th>AI calls</th><th>Cost</th><th>Prompt from cache</th></tr></thead>

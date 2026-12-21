@@ -1,6 +1,7 @@
 // The customer dashboard's API (7.9): /api/app/*. Every route needs a signed-in
 // member of an organization, and every query runs through withTenant, so
 // row-level security keeps it inside that organization (7.3).
+import { latencyReport } from "../analytics/latency.js";
 import express, { Router, type Request, type Response } from "express";
 import type { Config } from "../config.js";
 import type { Pool, PoolClient } from "../db/pool.js";
@@ -219,6 +220,15 @@ export function dashboardRouter(deps: DashboardDeps): Router {
   addAgentRoutes(router, { config, db, fetch: deps.fetch ?? fetch });
   addWebhookRoutes(router, { db, queue: deps.queue, checkUrl: deps.checkWebhookUrl });
   addIntegrationRoutes(router, { config, db, fetch: deps.fetch ?? fetch, queue: deps.queue });
+
+  // --- 10.3 How long visitors wait: p50/p95 against the latency budget ---
+  router.get("/latency", viewer, tenant(db, async (req, res, client) => {
+    const days = Math.min(Math.max(Number(req.query.days) || 7, 1), 90);
+    res.json(await latencyReport(client, days, {
+      firstTokenMs: config.latencyBudgetFirstTokenMs ?? 1500,
+      replyMs: config.latencyBudgetReplyMs ?? 4000,
+    }));
+  }));
 
   // --- Usage this month, per day and per task (7.6) ---
   router.get("/usage", viewer, tenant(db, async (_req, res, client) => {

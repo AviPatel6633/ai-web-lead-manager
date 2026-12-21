@@ -165,6 +165,11 @@ interface Turn {
   // its embedding (from the knowledge search, or made for the cache).
   faqQuestion: string | null;
   queryVector: number[] | null;
+  // 10.3: when the visitor's message arrived (performance.now()), and when the
+  // first piece of the reply went out.
+  arrivedAt: number;
+  firstTokenAt: number | null;
+  fromCache: boolean;
 }
 
 type TurnResult = Turn | { status: number; body: object };
@@ -172,7 +177,7 @@ type TurnResult = Turn | { status: number; body: object };
 // Step 1 of every chat turn: save the visitor's message first (D6), then load
 // the history (D4). Shared by /chat and /chat/stream.
 async function beginTurn(
-  deps: ChatDeps,
+  deps: ChatDeps & { arrivedAt?: number },
   input: { conversationId: string | null; message: string; pageUrl: string | null },
   website: Website | null,
 ): Promise<TurnResult> {
@@ -214,6 +219,9 @@ async function beginTurn(
         featureOn(org.features, "answerCache") && !saved.summary && saved.messages.length === 1 &&
         cacheableQuestion(input.message) ? input.message : null,
       queryVector: null,
+      arrivedAt: deps.arrivedAt ?? performance.now(),
+      firstTokenAt: null,
+      fromCache: false,
     };
     await addKnowledge(deps, turn, input.message);
     return turn;
@@ -341,6 +349,11 @@ async function saveTurn(db: Pool, turn: Turn, ai: AiReply): Promise<void> {
       usage: [...turn.searchUsage, ...ai.usage],
       summary: summaryUpdate,
       citations: Array.isArray(ai.citations) ? ai.citations.filter((c) => typeof c === "string") : [],
+      timing: {
+        firstTokenMs: turn.firstTokenAt === null ? null : Math.round(turn.firstTokenAt - turn.arrivedAt),
+        responseMs: Math.round(performance.now() - turn.arrivedAt),
+        fromCache: turn.fromCache,
+      },
     });
     // Phase 6: what the guardrails caught, for the safety report and the dashboard.
     for (const flag of safetyFlags(ai.safety)) {
@@ -356,6 +369,7 @@ export function chatRouter({ config, db, fetch: fetchFn }: ChatDeps): Router {
   const router = Router();
 
   router.post("/chat", tracedRoute("chat turn"), async (req: Request, res: Response) => {
+    const arrivedAt = performance.now();
     const input = parseChatInput(req.body);
     if ("error" in input) {
       res.status(422).json({ detail: input.error });
@@ -363,7 +377,7 @@ export function chatRouter({ config, db, fetch: fetchFn }: ChatDeps): Router {
     }
 
     // 1. Save the visitor's message first (D6), then load the history (D4).
-    const turn = await beginTurn({ config, db, fetch: fetchFn }, input, websiteOf(res));
+    const turn = await beginTurn({ config, db, fetch: fetchFn, arrivedAt }, input, websiteOf(res));
     if ("status" in turn) {
       res.status(turn.status).json(turn.body);
       return;
@@ -373,6 +387,8 @@ export function chatRouter({ config, db, fetch: fetchFn }: ChatDeps): Router {
     // 10.2: a repeated first question gets its earlier answer, with no LLM call.
     const cached = await cachedAnswer({ config, db, fetch: fetchFn }, turn);
     if (cached) {
+      turn.fromCache = true;
+      turn.firstTokenAt = performance.now();
       try {
         await saveTurn(db, turn, cached);
       } catch (err) {
@@ -442,12 +458,13 @@ export function chatRouter({ config, db, fetch: fetchFn }: ChatDeps): Router {
   // The streaming chat turn (3.4, design S1-S5): the same steps as /chat, but the
   // reply is forwarded to the browser chunk by chunk as Server-Sent Events.
   router.post("/chat/stream", tracedRoute("chat turn (streamed)"), async (req: Request, res: Response) => {
+    const arrivedAt = performance.now();
     const input = parseChatInput(req.body);
     if ("error" in input) {
       res.status(422).json({ detail: input.error });
       return;
     }
-    const turn = await beginTurn({ config, db, fetch: fetchFn }, input, websiteOf(res));
+    const turn = await beginTurn({ config, db, fetch: fetchFn, arrivedAt }, input, websiteOf(res));
     if ("status" in turn) {
       res.status(turn.status).json(turn.body);
       return;
@@ -467,6 +484,8 @@ export function chatRouter({ config, db, fetch: fetchFn }: ChatDeps): Router {
 
     const cached = await cachedAnswer({ config, db, fetch: fetchFn }, turn);
     if (cached) {
+      turn.fromCache = true;
+      turn.firstTokenAt = performance.now();
       try {
         await saveTurn(db, turn, cached);
         send("delta", { text: cached.reply });
@@ -534,6 +553,7 @@ export function chatRouter({ config, db, fetch: fetchFn }: ChatDeps): Router {
           start = data as unknown as StreamStartInfo;
         } else if (ev.event === "delta" && typeof data?.text === "string") {
           text += data.text;
+          turn.firstTokenAt ??= performance.now();
           send("delta", { text: data.text });
         } else if (ev.event === "replace" && typeof data?.text === "string") {
           // Phase 6: an output check swapped the reply (an invented price, say).

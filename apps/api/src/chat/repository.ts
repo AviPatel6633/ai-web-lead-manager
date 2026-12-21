@@ -96,7 +96,15 @@ export interface CallUsage {
   cache_read_tokens?: number;
 }
 
+// 10.3: how long the visitor waited, from the message arriving at apps/api.
+export interface ReplyTiming {
+  firstTokenMs?: number | null;
+  responseMs?: number | null;
+  fromCache?: boolean;
+}
+
 export interface ReplyToSave {
+  timing?: ReplyTiming;
   conversationId: string;
   reply: string;
   replyTokens: number;
@@ -111,10 +119,13 @@ export interface ReplyToSave {
 // withTransaction: they are saved together or not at all.
 export async function saveReply(client: PoolClient, r: ReplyToSave): Promise<string> {
   const msg = await client.query<{ id: string }>(
-    `insert into messages (conversation_id, role, content, tokens, citations)
-     values ($1, 'assistant', $2, $3, $4)
+    `insert into messages (conversation_id, role, content, tokens, citations, first_token_ms, response_ms, from_cache)
+     values ($1, 'assistant', $2, $3, $4, $5, $6, $7)
      returning id::text as id`,
-    [r.conversationId, r.reply, r.replyTokens, r.citations?.length ? JSON.stringify(r.citations) : null],
+    [
+      r.conversationId, r.reply, r.replyTokens, r.citations?.length ? JSON.stringify(r.citations) : null,
+      r.timing?.firstTokenMs ?? null, r.timing?.responseMs ?? null, r.timing?.fromCache ?? false,
+    ],
   );
   const messageId = msg.rows[0]!.id;
   await insertCalls(client, r.conversationId, messageId, r.usage);

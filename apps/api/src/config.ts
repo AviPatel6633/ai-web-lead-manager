@@ -66,6 +66,9 @@ export interface Config {
   // question must be to reuse an answer, and how many days an answer is kept.
   answerCacheMinSimilarity?: number;
   answerCacheDays?: number;
+  // 10.3 latency budget (p95 targets, milliseconds).
+  latencyBudgetFirstTokenMs?: number;
+  latencyBudgetReplyMs?: number;
 }
 
 function readNumber(name: string, fallback: number): number {
@@ -132,5 +135,7 @@ export function loadConfig(): Config {
     integrationsKey: process.env.INTEGRATIONS_KEY ?? "",
     answerCacheMinSimilarity: Math.min(readNumber("ANSWER_CACHE_MIN_SIMILARITY", 0.92), 1),
     answerCacheDays: readNumber("ANSWER_CACHE_DAYS", 7),
+    latencyBudgetFirstTokenMs: readNumber("LATENCY_BUDGET_FIRST_TOKEN_MS", 1500),
+    latencyBudgetReplyMs: readNumber("LATENCY_BUDGET_REPLY_MS", 4000),
   };
 }

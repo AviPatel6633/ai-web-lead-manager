@@ -81,9 +81,29 @@ flowchart LR
 
 A hit costs one embedding (or nothing when the knowledge search already made it), answers at once, and is shown on the Usage page ("reused N times with no AI cost").
 
+## 10.3 Latency budget
+
+| Measure | Where it is taken | Stored in |
+|---|---|---|
+| First words of a reply (streamed chats) | apps/api: from the visitor's message arriving to the first piece sent on | `messages.first_token_ms` |
+| Whole reply | apps/api: from the message arriving to the reply being saved | `messages.response_ms` |
+| Each LLM call, and its first token | services/ai | `llm_calls.latency_ms`, `time_to_first_token_ms` |
+| Answered from the FAQ cache | apps/api | `messages.from_cache` |
+
+`GET /api/app/latency?days=7` returns p50 and p95 of each (PostgreSQL `percentile_cont`) and whether p95 is within `LATENCY_BUDGET_FIRST_TOKEN_MS` (1,500) and `LATENCY_BUDGET_REPLY_MS` (4,000). The Usage page shows them as "Typical" and "Slowest 5%". To find why one reply was slow, open its trace in Jaeger (8.4): the spans show the knowledge search, the AI service, and each LLM call.
+
+Where the time goes in a turn, and what helps:
+
+| Part | Typical | Lever |
+|---|---|---|
+| Saving the message, loading history | 5 to 20 ms | indexes already in place |
+| Knowledge search (embed + 2 searches + rerank) | 150 to 500 ms | `KNOWLEDGE_MODE=tool` skips it on small talk; the FAQ cache skips everything |
+| Input guardrails (heuristic) | under 5 ms | `MODERATION=llm` adds a call: keep heuristic unless needed |
+| LLM first token | 300 to 1,000 ms | a smaller model for chat; prompt caching shortens it on long prompts |
+| LLM rest of reply | 0.5 to 2 s | short replies (the prompt asks for 2 to 3 sentences); low effort |
+
 ## What is next in this phase
 
-- 10.3 latency numbers per task (p50 and p95), shown on the Usage page.
 - 10.4 load test with k6.
 - 10.5 to 10.7 model lab: intent classifier (prompt vs a small fine-tuned model), distillation, embedding models compared.
 - 10.8 write-up: when to prompt, use documents or fine-tune.
