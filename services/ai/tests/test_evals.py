@@ -103,3 +103,18 @@ def test_judge_agreement():
     assert agreement([(5, 5), (4, 5), (2, 4)]) == {
         "cases": 3, "exact": pytest.approx(1 / 3), "within_one": pytest.approx(2 / 3), "mean_abs_diff": 1.0,
     }
+
+
+# --- retrieval evals (5.10) ---
+
+def test_the_retrieval_eval_runs_every_chunking_strategy_with_free_embeddings():
+    from app.knowledge.chunking import STRATEGIES
+    from app.knowledge.embeddings import FakeEmbedder
+    from evals.run_retrieval import evaluate, load_questions
+
+    assert len(load_questions()) == 20
+    for strategy in STRATEGIES:
+        r = asyncio.run(evaluate(strategy, FakeEmbedder(), k=5))
+        assert r["chunks"] > 5
+        assert r["recall@5"] >= 0.9  # word-matching alone finds these short FAQ answers
+        assert 0 < r["mrr"] <= 1
