@@ -1,5 +1,6 @@
 import { createApp } from "./app.js";
 import { installRedactingConsole } from "./security/redact.js";
+import { initTracing } from "./telemetry/tracing.js";
 import { createClient } from "redis";
 import { RedisQueue } from "./jobs/jobQueue.js";
 import { RedisLimiter } from "./security/rateLimit.js";
@@ -9,6 +10,7 @@ import { createPool, describeConnectionError } from "./db/pool.js";
 
 installRedactingConsole();
 loadEnvFile();
+initTracing("lead-manager-api");
 const config = loadConfig();
 const pool = createPool(config.databaseUrl);
 

@@ -1,5 +1,6 @@
 // Hybrid search (5.6-5.8): vector + keyword, merged by reciprocal rank fusion,
 // then reranked. The query embedding and the rerank come from services/ai.
+import { traceHeaders, withSpan } from "../telemetry/tracing.js";
 import type { Config } from "../config.js";
 import type { Pool } from "../db/pool.js";
 import type { CallUsage } from "../chat/repository.js";
@@ -34,7 +35,7 @@ export function reciprocalRankFusion(lists: ChunkHit[][], k = 60): ChunkHit[] {
 async function ai(deps: SearchDeps, path: string, body: unknown): Promise<any> {
   const res = await deps.fetch(`${deps.config.aiServiceUrl}${path}`, {
     method: "POST",
-    headers: { "content-type": "application/json" },
+    headers: { "content-type": "application/json", ...traceHeaders() },
     body: JSON.stringify(body),
     signal: AbortSignal.timeout(15_000),
   });
@@ -42,7 +43,15 @@ async function ai(deps: SearchDeps, path: string, body: unknown): Promise<any> {
   return res.json();
 }
 
-export async function hybridSearch(deps: SearchDeps, orgId: string, query: string, k = 5): Promise<SearchResult> {
+export function hybridSearch(deps: SearchDeps, orgId: string, query: string, k = 5): Promise<SearchResult> {
+  return withSpan("knowledge search", { "org.id": orgId, "search.k": k }, async (span) => {
+    const result = await searchOnce(deps, orgId, query, k);
+    span.setAttribute("search.results", result.chunks.length);
+    return result;
+  });
+}
+
+async function searchOnce(deps: SearchDeps, orgId: string, query: string, k: number): Promise<SearchResult> {
   const usage: CallUsage[] = [];
   const embedded = await ai(deps, "/embed", { texts: [query], input_type: "query" });
   usage.push(...(embedded.usage ?? []));

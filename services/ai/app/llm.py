@@ -434,8 +434,10 @@ def get_llm_client() -> LLMClient:
             logger.warning("Provider %s skipped: %s", provider, exc)
     if not clients:
         raise LLMNotConfiguredError(f"no usable LLM provider in {providers}")
+    from app.tracing import TracedLLM  # 8.4: a span per LLM call
+
     if len(clients) == 1:
-        return clients[0]
+        return TracedLLM(clients[0])
     from app.providers.fallback import FallbackClient
 
-    return FallbackClient(clients)
+    return TracedLLM(FallbackClient(clients))

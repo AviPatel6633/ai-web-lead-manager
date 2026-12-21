@@ -31,6 +31,7 @@ from app.knowledge.embeddings import embed_batched, get_embedder
 from app.knowledge.rerank import rerank
 from app.attachments import AttachmentError, read_attachment
 from app.leads import build_lead
+from app import tracing
 from app.safety import pii
 from app.safety.injection import clean_excerpt, looks_like_injection
 from app.safety.moderation import SAFE_REPLY, moderate
@@ -55,7 +56,9 @@ logging.basicConfig(level=logging.INFO, format="%(levelname)s:     %(name)s: %(m
 pii.install()  # 6.9: no emails or phone numbers in log lines
 logger = logging.getLogger(__name__)
 
+tracing.setup()
 app = FastAPI(title="AI Web Lead Manager - AI service")
+app.add_middleware(tracing.TracingMiddleware)
 
 
 @app.exception_handler(LLMNotConfiguredError)

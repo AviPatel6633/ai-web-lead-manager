@@ -1,5 +1,6 @@
 // The chat routes (D4–D6, 2.7). The browser sends only the new message; the history
 // comes from the database, so a browser can't slip in a fake earlier turn.
+import { traceHeaders, annotate, tracedRoute } from "../telemetry/tracing.js";
 import { Router, type Request, type Response } from "express";
 import type { Config } from "../config.js";
 import type { Pool } from "../db/pool.js";
@@ -186,6 +187,7 @@ async function beginTurn(
       return { status: 404, body: { detail: "Conversation not found" } };
     }
     const promptVersion = await experimentPrompt(db, org, conversationId, input.conversationId === null);
+    annotate({ "conversation.id": conversationId, "org.id": org.id, "website.id": websiteId, "prompt.version": promptVersion });
     await saveVisitorMessage(db, conversationId, input.message);
     const saved = await loadHistory(db, conversationId);
     const turn: Turn = {
@@ -292,7 +294,7 @@ async function saveTurn(db: Pool, turn: Turn, ai: AiReply): Promise<void> {
 export function chatRouter({ config, db, fetch: fetchFn }: ChatDeps): Router {
   const router = Router();
 
-  router.post("/chat", async (req: Request, res: Response) => {
+  router.post("/chat", tracedRoute("chat turn"), async (req: Request, res: Response) => {
     const input = parseChatInput(req.body);
     if ("error" in input) {
       res.status(422).json({ detail: input.error });
@@ -312,7 +314,7 @@ export function chatRouter({ config, db, fetch: fetchFn }: ChatDeps): Router {
     try {
       upstream = await fetchFn(`${config.aiServiceUrl}/chat`, {
         method: "POST",
-        headers: { "content-type": "application/json" },
+        headers: { "content-type": "application/json", ...traceHeaders() },
         body: aiRequestBody(turn),
         signal: AbortSignal.timeout(config.aiServiceTimeoutMs),
       });
@@ -363,7 +365,7 @@ export function chatRouter({ config, db, fetch: fetchFn }: ChatDeps): Router {
 
   // The streaming chat turn (3.4, design S1-S5): the same steps as /chat, but the
   // reply is forwarded to the browser chunk by chunk as Server-Sent Events.
-  router.post("/chat/stream", async (req: Request, res: Response) => {
+  router.post("/chat/stream", tracedRoute("chat turn (streamed)"), async (req: Request, res: Response) => {
     const input = parseChatInput(req.body);
     if ("error" in input) {
       res.status(422).json({ detail: input.error });
@@ -419,7 +421,7 @@ export function chatRouter({ config, db, fetch: fetchFn }: ChatDeps): Router {
     try {
       const upstream = await fetchFn(`${config.aiServiceUrl}/chat/stream`, {
         method: "POST",
-        headers: { "content-type": "application/json", accept: "text/event-stream" },
+        headers: { "content-type": "application/json", accept: "text/event-stream", ...traceHeaders() },
         body: aiRequestBody(turn),
         signal: upstreamAbort.signal,
       });

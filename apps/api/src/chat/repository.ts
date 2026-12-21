@@ -3,6 +3,7 @@
 //
 // Values always travel as parameters ($1, $2...), never pasted into the SQL text,
 // so a message like "'; drop table messages; --" is just text (SQL injection).
+import { currentTraceId } from "../telemetry/tracing.js";
 import type { Pool, PoolClient } from "../db/pool.js";
 import { estimateTokens, type SavedMessage } from "./history.js";
 
@@ -160,8 +161,8 @@ export async function insertCalls(
     await db.query(
       `insert into llm_calls
          (conversation_id, message_id, task, model, input_tokens, output_tokens, cost_usd, latency_ms,
-          provider, time_to_first_token_ms, prompt_version, org_id)
-       values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12)`,
+          provider, time_to_first_token_ms, prompt_version, org_id, trace_id)
+       values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13)`,
       [
         conversationId,
         u.task === "chat" ? replyMessageId : null,
@@ -175,6 +176,8 @@ export async function insertCalls(
         u.time_to_first_token_ms ?? null,
         u.prompt_version ?? null,
         orgId,
+        // 8.4: links the call to its trace (null when tracing is off).
+        currentTraceId(),
       ],
     );
   }

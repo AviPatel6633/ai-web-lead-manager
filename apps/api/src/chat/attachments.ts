@@ -2,6 +2,7 @@
 // saved, the AI service reads it, and the text becomes a visitor message so the
 // lead extraction (Phase 4) sees it like anything typed. Works on the internal
 // chat page and, scoped to the website, on the widget's public API.
+import { traceHeaders, tracedRoute } from "../telemetry/tracing.js";
 import { randomUUID } from "node:crypto";
 import { mkdir, writeFile } from "node:fs/promises";
 import { join } from "node:path";
@@ -52,6 +53,7 @@ export function attachmentMessage(filename: string, text: string): string {
 
 export function attachmentHandler({ config, db, fetch: fetchFn }: ChatDeps) {
   return [
+    tracedRoute("visitor attachment"),
     express.json({ limit: "8mb" }),
     async (req: Request, res: Response) => {
       const website = (res.locals.website as Website | undefined) ?? null;
@@ -111,7 +113,7 @@ export function attachmentHandler({ config, db, fetch: fetchFn }: ChatDeps) {
       try {
         const upstream = await fetchFn(`${config.aiServiceUrl}/attachments/read`, {
           method: "POST",
-          headers: { "content-type": "application/json" },
+          headers: { "content-type": "application/json", ...traceHeaders() },
           body: JSON.stringify({ filename, media_type: mediaType, data: bytes.toString("base64") }),
           signal: AbortSignal.timeout(config.aiServiceTimeoutMs),
         });

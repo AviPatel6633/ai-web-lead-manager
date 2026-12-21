@@ -58,15 +58,23 @@ async def search_callback(scope: str | None, query: str, k: int = 5) -> list[Kno
     """Ask apps/api to search (it owns the database, D5). Scoped to one website/org."""
     if not settings.api_internal_url:
         raise LLMError("API_INTERNAL_URL is not set, so the model can't search")
+    from opentelemetry import propagate, trace
+
+    headers = {"x-internal-token": settings.internal_token}
+    propagate.inject(headers)  # 8.4: the API's search joins this trace
+    span = trace.get_tracer("lead-manager-ai").start_span("knowledge search (tool)", attributes={"search.k": k})
     async with httpx.AsyncClient(timeout=15) as http:
         try:
             r = await http.post(
                 f"{settings.api_internal_url.rstrip('/')}/api/internal/search",
-                headers={"x-internal-token": settings.internal_token},
+                headers=headers,
                 json={"scope": scope, "query": query, "k": k},
             )
         except httpx.HTTPError as exc:
+            span.end()
             raise LLMError(f"Search callback failed: {exc}") from exc
+    span.set_attribute("http.response.status_code", r.status_code)
+    span.end()
     if r.status_code >= 400:
         raise LLMError(f"Search callback returned HTTP {r.status_code}")
     return [KnowledgeChunk(**c) for c in r.json().get("chunks", [])]

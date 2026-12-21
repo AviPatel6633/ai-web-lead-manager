@@ -50,5 +50,15 @@ services:
       timeout: 3s
       retries: 10
 
+  # Tracing (Phase 8, step 8.4): Jaeger keeps spans in memory and shows them at
+  # http://localhost:16686. Start it with `docker compose --profile tracing up -d`,
+  # then set OTEL_EXPORTER_OTLP_ENDPOINT=http://localhost:4318 in both .env files.
+  jaeger:
+    image: jaegertracing/jaeger:2.11.0
+    profiles: ["tracing"]
+    ports:
+      - "127.0.0.1:16686:16686"
+      - "127.0.0.1:4318:4318"
+
 volumes:
   pgdata:

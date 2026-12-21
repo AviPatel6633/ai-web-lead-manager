@@ -1,4 +1,5 @@
 // What each job kind does (4.11). The worker calls runJob; tests call it directly.
+import { traceHeaders, withSpan } from "../telemetry/tracing.js";
 import type { Config } from "../config.js";
 import type { Pool } from "../db/pool.js";
 import { withTransaction } from "../db/transaction.js";
@@ -26,7 +27,7 @@ async function extractLead(deps: JobDeps, conversationId: string): Promise<void>
   const recent = messages.slice(-MAX_MESSAGES);
   const res = await deps.fetch(`${deps.config.aiServiceUrl}/leads/extract`, {
     method: "POST",
-    headers: { "content-type": "application/json" },
+    headers: { "content-type": "application/json", ...traceHeaders() },
     body: JSON.stringify({
       summary,
       messages: recent.map(({ role, content, tokens }) => ({ role, content, tokens })),
@@ -52,7 +53,7 @@ const COLLECT_EVERY_MS = 15 * 60_000;
 async function aiJson(deps: JobDeps, path: string, body?: unknown): Promise<any> {
   const res = await deps.fetch(`${deps.config.aiServiceUrl}${path}`, {
     method: body === undefined ? "GET" : "POST",
-    headers: { "content-type": "application/json" },
+    headers: { "content-type": "application/json", ...traceHeaders() },
     body: body === undefined ? undefined : JSON.stringify(body),
     signal: AbortSignal.timeout(deps.config.aiServiceTimeoutMs * 2),
   });
@@ -128,7 +129,7 @@ async function ingestDocument(deps: JobDeps, documentId: string): Promise<void> 
   const bytes = await readFile(doc.storage_path);
   const res = await deps.fetch(`${deps.config.aiServiceUrl}/documents/ingest`, {
     method: "POST",
-    headers: { "content-type": "application/json" },
+    headers: { "content-type": "application/json", ...traceHeaders() },
     body: JSON.stringify({ filename: doc.filename, content_base64: bytes.toString("base64"), strategy: doc.chunk_strategy }),
     signal: AbortSignal.timeout(300_000),
   });
@@ -145,7 +146,11 @@ async function ingestDocument(deps: JobDeps, documentId: string): Promise<void> 
   });
 }
 
-export async function runJob(deps: JobDeps, job: Job): Promise<void> {
+export function runJob(deps: JobDeps, job: Job): Promise<void> {
+  return withSpan(`job ${job.kind}`, { "job.id": String(job.id), "job.attempt": job.attempts }, () => runJobOnce(deps, job));
+}
+
+async function runJobOnce(deps: JobDeps, job: Job): Promise<void> {
   switch (job.kind) {
     case "extract_lead":
       await extractLead(deps, String(job.payload.conversationId));
