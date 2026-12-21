@@ -22,9 +22,7 @@ AI Web Lead Manager: a lead qualification SaaS. A chatbot on a website talks to 
 
 ## Current state
 
-The project is being built through Phase 2+ on `build/complete-product` (see docs/Build-Progress.md). `services/ai` has a FastAPI skeleton. `apps/api` has an Express 5 + TypeScript scaffold that proxies `/api/chat` to the AI service. `apps/web` has a React 19 + Vite + TypeScript chat page; in dev, Vite proxies `/api` to `apps/api` (target `VITE_API_URL`, default `http://localhost:4000`), so no CORS is needed. When a service gets new tooling (`package.json`, `pyproject.toml`, etc.), add its real commands to this file, including how to run a single test.
-
-A copy of the roadmap is in `docs/Roadmap.md`; the decision log (Decisions.md) lives only in the Claude project. `docs/` is also for architecture notes, API contracts and decision records as they're written.
+The roadmap is built on `build/complete-product` (Phases 2 to 12; see docs/Build-Progress.md for every step, decision and open issue). Running it on a PC, with the fake model or real keys: docs/PC-Run-Guide.md. How it works and what each part covers: docs/Logic-and-Topics.md. Production: docs/Phase-11-Design.md, `deploy/` (one server) and `infra/terraform/` (AWS).
 
 ## Architecture
 
@@ -36,7 +34,7 @@ A monorepo with three deployable parts:
 | `apps/api` | Node.js + Express + TypeScript | Core backend, built as a modular monolith |
 | `services/ai` | Python + FastAPI | LLM calls, extraction, qualification |
 
-Request flow (Phase 1): `web → api → ai → LLM provider`.
+Request flow: `web → api → ai → LLM provider`; the worker (`npm run worker` in apps/api) runs background jobs; PostgreSQL (pgvector) and Redis come from `docker compose up -d`. `LLM_PROVIDERS=fake` in services/ai/.env runs everything without a key.
 
 Rules that span services:
 - **Only `services/ai` holds the LLM API key and talks to the LLM provider.** `apps/api` reaches the LLM only through the AI service (`AI_SERVICE_URL`), and `apps/web` only through `apps/api`.
@@ -102,7 +100,11 @@ npm run build
 
 `npm run dev` serves the chat page on http://localhost:5173 (needs the API and AI service running for real replies). `npm test` runs Vitest + Testing Library in jsdom with a stubbed `fetch`. `npm run build` typechecks and writes `dist/`.
 
-CI (`.github/workflows/ci.yml`) runs on every push, one job per service: `services/ai` runs `ruff check .` and `pytest`; `apps/api` runs `npm ci`, `npm run typecheck` and `npm test`; `apps/web` runs the same plus `npm run build`. It needs no secrets. Results are in the repo's Actions tab.
+API extras (from `apps\api`): `npm run migrate`, `npm run worker`, `npm run create-admin -- you@example.com "Name"`, `npm run weekly-report -- <slug>`, `npm run export-feedback`, `npm run export-csv`, `npm run mcp`. Database tests (`tests/db/`) need PostgreSQL running.
+
+AI service extras (from `services\ai`): evals `python -m evals.run_extraction --check`, `run_injection`, `run_retrieval [--compare-embedders] [--faithfulness]`, `run_agent`, `run_intent [--distill]`; experiments `python -m experiments.caching [--live]`.
+
+CI (`.github/workflows/ci.yml`) runs on every push: `services/ai` ruff + pytest; `apps/api` typecheck, migrations, tests, then a backup and restore test; `apps/web` typecheck, tests, build; and a build of the three Docker images. It needs no secrets. `evals.yml` runs the real-model evals when the `LLM_API_KEY` secret is set; `deploy.yml` deploys merges to `main` once the AWS variables are set.
 
 ## Conventions
 
