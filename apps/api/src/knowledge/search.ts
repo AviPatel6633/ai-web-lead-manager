@@ -15,6 +15,8 @@ export interface SearchDeps {
 export interface SearchResult {
   chunks: ChunkHit[];
   usage: CallUsage[];
+  // The query's embedding: 10.2 reuses it to look up the FAQ answer cache.
+  vector?: number[];
 }
 
 const CANDIDATES = 20;
@@ -60,11 +62,12 @@ async function searchOnce(deps: SearchDeps, orgId: string, query: string, k: num
     keywordSearch(deps.db, orgId, query, CANDIDATES),
   ]);
   const fused = reciprocalRankFusion([byVector, byKeyword]).slice(0, CANDIDATES);
-  if (fused.length <= 1) return { chunks: fused.slice(0, k), usage };
+  const vector = embedded.vectors[0] as number[];
+  if (fused.length <= 1) return { chunks: fused.slice(0, k), usage, vector };
   const reranked = await ai(deps, "/rerank", { query, documents: fused.map((c) => c.content), top_k: k });
   usage.push(...(reranked.usage ?? []));
   const chunks = (reranked.results as Array<{ index: number; score: number }>)
     .filter((r) => fused[r.index])
     .map((r) => ({ ...fused[r.index]!, score: r.score }));
-  return { chunks, usage };
+  return { chunks, usage, vector };
 }

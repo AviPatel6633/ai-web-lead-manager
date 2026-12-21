@@ -8,6 +8,7 @@ import { withTransaction } from "../db/transaction.js";
 import { estimateTokens, toHistory, type HistoryTurn } from "./history.js";
 import { formatSse, readSse } from "./sse.js";
 import { attachmentHandler } from "./attachments.js";
+import { cacheableQuestion, findAnswer, saveAnswer, type CacheKey } from "./answerCache.js";
 import { safetyFlags, type SafetyFlag } from "./safety.js";
 import { hasKnowledge } from "../knowledge/repository.js";
 import { hybridSearch } from "../knowledge/search.js";
@@ -160,6 +161,10 @@ interface Turn {
   knowledgeOn: boolean;
   // 8.7: the chat prompt version this conversation uses (an A/B test may pick it).
   promptVersion: string | null;
+  // 10.2: the chat's first question when it may use the FAQ answer cache, and
+  // its embedding (from the knowledge search, or made for the cache).
+  faqQuestion: string | null;
+  queryVector: number[] | null;
 }
 
 type TurnResult = Turn | { status: number; body: object };
@@ -205,6 +210,10 @@ async function beginTurn(
       business: businessProfile(org, website),
       knowledgeOn: featureOn(org.features, "knowledge"),
       promptVersion,
+      faqQuestion:
+        featureOn(org.features, "answerCache") && !saved.summary && saved.messages.length === 1 &&
+        cacheableQuestion(input.message) ? input.message : null,
+      queryVector: null,
     };
     await addKnowledge(deps, turn, input.message);
     return turn;
@@ -249,8 +258,57 @@ async function addKnowledge(deps: ChatDeps, turn: Turn, message: string): Promis
     const found = await hybridSearch(deps, turn.orgId, message, 5);
     turn.context = found.chunks.map(({ id, title, heading, content }) => ({ id, title, heading, content }));
     turn.searchUsage = found.usage;
+    turn.queryVector = found.vector ?? null;
   } catch (err) {
     console.error("Knowledge search failed, answering without it:", err);
+  }
+}
+
+function cacheKey(turn: Turn): CacheKey {
+  return { orgId: turn.orgId, websiteId: turn.websiteId, promptVersion: turn.promptVersion };
+}
+
+// 10.2: the earlier answer to this first question, if there is one. Any failure
+// just means no cached answer: the chat goes on to the AI service.
+async function cachedAnswer(deps: ChatDeps, turn: Turn): Promise<AiReply | null> {
+  if (!turn.faqQuestion) return null;
+  try {
+    if (!turn.queryVector) {
+      const res = await deps.fetch(`${deps.config.aiServiceUrl}/embed`, {
+        method: "POST",
+        headers: { "content-type": "application/json", ...traceHeaders() },
+        body: JSON.stringify({ texts: [turn.faqQuestion], input_type: "query" }),
+        signal: AbortSignal.timeout(15_000),
+      });
+      if (res.ok) {
+        const embedded = (await res.json()) as { vectors?: number[][]; usage?: CallUsage[] };
+        turn.queryVector = embedded.vectors?.[0] ?? null;
+        turn.searchUsage.push(...(embedded.usage ?? []).filter(isUsage));
+      }
+    }
+    const hit = await findAnswer(
+      deps.db, cacheKey(turn), turn.faqQuestion, turn.queryVector, deps.config.answerCacheMinSimilarity ?? 0.92,
+    );
+    annotate({ "answer_cache.hit": Boolean(hit), "answer_cache.match": hit ? String(hit.match) : "none" });
+    return hit ? { reply: hit.reply, usage: [], citations: hit.citations } : null;
+  } catch (err) {
+    console.error("FAQ answer cache lookup failed, asking the AI service:", err);
+    return null;
+  }
+}
+
+// 10.2: keep a first answer for the next chat that opens with the same question,
+// unless the guardrails flagged anything in this turn.
+async function rememberAnswer(deps: ChatDeps, turn: Turn, ai: AiReply): Promise<void> {
+  if (!turn.faqQuestion || safetyFlags(ai.safety).length > 0 || !ai.reply.trim()) return;
+  try {
+    await saveAnswer(
+      deps.db, cacheKey(turn), turn.faqQuestion, turn.queryVector, ai.reply,
+      Array.isArray(ai.citations) ? ai.citations.filter((c) => typeof c === "string") : [],
+      deps.config.answerCacheDays ?? 7,
+    );
+  } catch (err) {
+    console.error("Could not save an answer to the FAQ cache:", err);
   }
 }
 
@@ -312,6 +370,20 @@ export function chatRouter({ config, db, fetch: fetchFn }: ChatDeps): Router {
     }
     const id = turn.conversationId;
 
+    // 10.2: a repeated first question gets its earlier answer, with no LLM call.
+    const cached = await cachedAnswer({ config, db, fetch: fetchFn }, turn);
+    if (cached) {
+      try {
+        await saveTurn(db, turn, cached);
+      } catch (err) {
+        console.error("Database error saving the reply:", err);
+        res.status(503).json(withId({ detail: "Database unavailable" }, id));
+        return;
+      }
+      res.json({ conversationId: id, reply: cached.reply });
+      return;
+    }
+
     // 2. Ask the AI service for the reply.
     let upstream: globalThis.Response;
     try {
@@ -362,6 +434,7 @@ export function chatRouter({ config, db, fetch: fetchFn }: ChatDeps): Router {
       res.status(503).json(withId({ detail: "Database unavailable" }, id));
       return;
     }
+    await rememberAnswer({ config, db, fetch: fetchFn }, turn, ai);
 
     res.json({ conversationId: id, reply: ai.reply });
   });
@@ -391,6 +464,20 @@ export function chatRouter({ config, db, fetch: fetchFn }: ChatDeps): Router {
       if (!res.writableEnded) res.write(formatSse(event, data));
     };
     send("meta", { conversationId: id });
+
+    const cached = await cachedAnswer({ config, db, fetch: fetchFn }, turn);
+    if (cached) {
+      try {
+        await saveTurn(db, turn, cached);
+        send("delta", { text: cached.reply });
+        send("done", { conversationId: id });
+      } catch (err) {
+        console.error("Database error saving the reply:", err);
+        send("error", { status: 503, detail: "Database unavailable", conversationId: id });
+      }
+      res.end();
+      return;
+    }
 
     // Stop pressed (or the tab closed): abort the AI service call, which closes
     // the provider stream so no more tokens are billed (S4).
@@ -470,6 +557,7 @@ export function chatRouter({ config, db, fetch: fetchFn }: ChatDeps): Router {
           }
           finished = true;
           send("done", { conversationId: id });
+          await rememberAnswer({ config, db, fetch: fetchFn }, turn, ai);
           return;
         } else if (ev.event === "error") {
           const status = Number.isInteger(data?.status) ? (data.status as number) : 502;

@@ -5,7 +5,7 @@
 
 ## Where the money goes today
 
-One visitor chat of 8 turns, measured with `python -m experiments.caching` (characters / 4 as tokens, `claude-haiku-5-5` at the prices in `PRICES_PER_MTOK`):
+Rough shares, from the size of each call's prompt (characters / 4 as tokens, `claude-haiku-5-5` at the prices in `PRICES_PER_MTOK`); the Usage page shows the real split per business:
 
 | Call | When | Share of a chat's cost |
 |---|---|---|
@@ -56,9 +56,33 @@ So for a small business with a short profile, caching saves almost nothing: the 
 
 `python -m experiments.caching --live` repeats the same chat on the real model and prints the real counts; run it once a key is set, and look at "Prompt from cache" on the Usage page for real traffic.
 
+## 10.2 FAQ answer cache
+
+```mermaid
+flowchart LR
+  Q[First visitor question] --> C{cacheable? first message, short, no contact details, feature on}
+  C -- no --> AI[services/ai /chat]
+  C -- yes --> E[embedding: reused from the knowledge search, or one /embed call]
+  E --> L{same words, or similarity >= 0.92, same website and prompt version, not expired}
+  L -- hit --> R[earlier answer, saved in this conversation, hits + 1]
+  L -- miss --> AI
+  AI --> S{no guardrail flags?}
+  S -- yes --> K[(answer_cache)]
+```
+
+| Decision | Choice | Why |
+|---|---|---|
+| F1 What is cached | only a chat's first question and its answer | Later answers depend on what the visitor said before; the first one doesn't |
+| F2 Match | the same words after normalizing, else the closest earlier question by embedding with cosine similarity at least `ANSWER_CACHE_MIN_SIMILARITY` (0.92) | Exact match is free and safe; the threshold is strict so "Do you deliver to Surat?" never answers "Do you deliver to Mumbai?". Tune it on real questions |
+| F3 Never cached | questions with an email, a phone or ID number; attachments; answers with any guardrail flag | Nothing personal is stored and replayed to another visitor |
+| F4 Freshness | 7 days (`ANSWER_CACHE_DAYS`), and cleared at once by triggers when the business's documents, profile or website settings change | A cached answer must not outlive the facts it came from |
+| F5 Separation | keyed by organization, website and prompt version; RLS like every other table | One business never sees another's answers; A/B variants don't mix |
+| F6 Off by default | the `answerCache` feature flag | It changes what visitors see, so a business turns it on |
+
+A hit costs one embedding (or nothing when the knowledge search already made it), answers at once, and is shown on the Usage page ("reused N times with no AI cost").
+
 ## What is next in this phase
 
-- 10.2 FAQ answer cache: reuse an earlier answer when a new chat opens with the same question.
 - 10.3 latency numbers per task (p50 and p95), shown on the Usage page.
 - 10.4 load test with k6.
 - 10.5 to 10.7 model lab: intent classifier (prompt vs a small fine-tuned model), distillation, embedding models compared.

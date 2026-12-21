@@ -62,6 +62,10 @@ export interface Config {
   hubspotClientSecret?: string;
   hubspotRedirectUri?: string;
   integrationsKey?: string;
+  // 10.2 FAQ answer cache: how close in meaning (cosine, 0 to 1) a new first
+  // question must be to reuse an answer, and how many days an answer is kept.
+  answerCacheMinSimilarity?: number;
+  answerCacheDays?: number;
 }
 
 function readNumber(name: string, fallback: number): number {
@@ -126,5 +130,7 @@ export function loadConfig(): Config {
     hubspotClientSecret: process.env.HUBSPOT_CLIENT_SECRET ?? "",
     hubspotRedirectUri: process.env.HUBSPOT_REDIRECT_URI ?? "",
     integrationsKey: process.env.INTEGRATIONS_KEY ?? "",
+    answerCacheMinSimilarity: Math.min(readNumber("ANSWER_CACHE_MIN_SIMILARITY", 0.92), 1),
+    answerCacheDays: readNumber("ANSWER_CACHE_DAYS", 7),
   };
 }

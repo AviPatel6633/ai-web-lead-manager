@@ -7,6 +7,7 @@ export const FEATURES = {
   agent: { default: false, label: "Agent actions (booking, follow-ups)" },
   webhooks: { default: false, label: "Webhooks for new leads" },
   crm: { default: false, label: "CRM sync" },
+  answerCache: { default: false, label: "Reuse answers to repeated first questions (FAQ cache)" },
 } as const;
 
 export type Feature = keyof typeof FEATURES;

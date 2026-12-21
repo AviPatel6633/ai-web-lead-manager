@@ -233,7 +233,11 @@ export function dashboardRouter(deps: DashboardDeps): Router {
                 / nullif(sum(input_tokens + cache_read_tokens + cache_write_tokens), 0), 0) as cached_share
        from llm_calls where created_at >= date_trunc('month', now()) group by 1 order by 3 desc`,
     );
-    res.json({ byDay: byDay.rows, byTask: byTask.rows });
+    // 10.2: FAQ answer cache, kept answers and how often they were reused.
+    const faq = await client.query(
+      "select count(*)::int as answers, coalesce(sum(hits), 0)::int as reused from answer_cache where expires_at > now()",
+    );
+    res.json({ byDay: byDay.rows, byTask: byTask.rows, answerCache: faq.rows[0] });
   }));
 
   return router;

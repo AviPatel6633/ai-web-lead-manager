@@ -6,6 +6,7 @@ interface UsageData {
   byDay: Array<{ day: string; calls: number; cost_usd: number }>;
   // cached_share (10.1): how much of the prompt came from the prompt cache, 0 to 1.
   byTask: Array<{ task: string; calls: number; cost_usd: number; cached_share?: number }>;
+  answerCache?: { answers: number; reused: number };
 }
 
 const TASKS: Record<string, string> = {
@@ -30,6 +31,11 @@ export function Usage(_: PageProps) {
     <>
       <h1>Usage this month</h1>
       <p>AI cost so far: <strong>{money(total)}</strong></p>
+      {data.answerCache && data.answerCache.answers > 0 && (
+        <p className="muted">
+          Saved answers to common first questions: {data.answerCache.answers}, reused {data.answerCache.reused} times with no AI cost.
+        </p>
+      )}
       <h2>By kind of work</h2>
       <table className="table">
         <thead><tr><th>Work</th><th>AI calls</th><th>Cost</th><th>Prompt from cache</th></tr></thead>
