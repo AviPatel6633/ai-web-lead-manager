@@ -86,7 +86,7 @@ export function publicRouter(deps: PublicDeps): Router {
     }
     next();
   };
-  router.post(["/chat", "/chat/stream"], limited);
+  router.post(["/chat", "/chat/stream", "/attachments"], limited);
 
   router.get("/config", (_req: Request, res: Response) => {
     const w = res.locals.website as Website;

@@ -36,7 +36,27 @@ export const WIDGET_MESSAGES = {
   paused: "Our chat assistant is taking a break.",
   tooLong: "That message is too long. Please shorten it.",
   unknown: "Something went wrong. Please try again.",
+  fileType: "Please attach a picture (PNG, JPEG, WebP or GIF) or a PDF.",
+  fileSize: "That file is too big. Please attach one under 5 MB.",
+  fileUnread: "Sorry, I couldn't read that file. Please try another, or describe it in a message.",
 } as const;
+
+export const ATTACHMENT_TYPES = ["image/png", "image/jpeg", "image/webp", "image/gif", "application/pdf"];
+export const MAX_ATTACHMENT_BYTES = 5 * 1024 * 1024;
+
+// A saved attachment message is "[Attached file: name]" plus what the file says;
+// the visitor's own bubble only needs the name.
+export function shownContent(m: WidgetMessage): string {
+  const match = m.role === "user" ? /^\[Attached file: (.+?)\]\n/.exec(m.content) : null;
+  return match ? `Attached: ${match[1]}` : m.content;
+}
+
+async function toBase64(file: Blob): Promise<string> {
+  const bytes = new Uint8Array(await file.arrayBuffer());
+  let binary = "";
+  for (let i = 0; i < bytes.length; i += 0x8000) binary += String.fromCharCode(...bytes.subarray(i, i + 0x8000));
+  return btoa(binary);
+}
 
 function errorText(status: number, body: Record<string, unknown>): string {
   if (body.code === "offline" || body.code === "budget") {
@@ -85,7 +105,31 @@ export function widgetApi(base: string, siteKey: string, fetchFn: typeof fetch =
       if (res.status === 404) return null;
       if (!res.ok) throw new WidgetError("load failed", res.status);
       const body = (await res.json()) as { messages: WidgetMessage[] };
-      return body.messages.map(({ role, content }) => ({ role, content }));
+      return body.messages.map((m) => ({ role: m.role, content: shownContent(m) }));
+    },
+    // 6.11: a picture or PDF of what the visitor needs, read into the conversation.
+    async attach(conversationId: string | null, file: File): Promise<{ conversationId: string }> {
+      if (!ATTACHMENT_TYPES.includes(file.type)) throw new WidgetError(WIDGET_MESSAGES.fileType, 415, conversationId);
+      if (file.size > MAX_ATTACHMENT_BYTES) throw new WidgetError(WIDGET_MESSAGES.fileSize, 413, conversationId);
+      let res: Response;
+      try {
+        res = await fetchFn(`${root}/attachments`, {
+          method: "POST",
+          headers: { "content-type": "application/json" },
+          body: JSON.stringify({ conversationId, filename: file.name, media_type: file.type, content_base64: await toBase64(file) }),
+          signal: AbortSignal.timeout(70_000),
+        });
+      } catch {
+        throw new WidgetError(WIDGET_MESSAGES.unavailable, null, conversationId);
+      }
+      const body = (await res.json().catch(() => ({}))) as Record<string, unknown>;
+      const id = typeof body.conversationId === "string" ? body.conversationId : conversationId;
+      if (!res.ok) {
+        const text = res.status === 415 ? WIDGET_MESSAGES.fileType : res.status === 413 ? WIDGET_MESSAGES.fileSize
+          : res.status === 422 ? WIDGET_MESSAGES.fileUnread : errorText(res.status, body);
+        throw new WidgetError(text, res.status, id);
+      }
+      return { conversationId: String(body.conversationId) };
     },
     // The reply streams in through onDelta (Phase 3 + 6); resolves with the full text.
     async send(

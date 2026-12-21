@@ -24,9 +24,11 @@ export interface AppDeps {
 export function createApp({ config, db, fetch: fetchFn = fetch, queue, limiter = new MemoryLimiter() }: AppDeps) {
   const app = express();
   if (config.trustProxy) app.set("trust proxy", 1);
-  // Uploads have their own, bigger limit (knowledge/routes.ts).
+  // Uploads have their own, bigger limits (knowledge/routes.ts, chat/attachments.ts).
   const json = express.json({ limit: "1mb" });
-  app.use((req, res, next) => (req.path === "/api/documents" && req.method === "POST" ? next() : json(req, res, next)));
+  const isUpload = (req: Request) =>
+    req.method === "POST" && (req.path === "/api/documents" || req.path.endsWith("/attachments"));
+  app.use((req, res, next) => (isUpload(req) ? next() : json(req, res, next)));
 
   app.get("/api/health", (_req: Request, res: Response) => {
     res.json({ status: "ok" });

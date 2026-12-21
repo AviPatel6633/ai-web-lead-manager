@@ -2,7 +2,7 @@
 //   <script src="https://YOUR-AGENT-DOMAIN/widget.js" data-site-key="their-key" async></script>
 // It draws a chat button and panel inside a Shadow DOM, so it looks the same on
 // any website. Plain TypeScript, no React, so the file stays small.
-import { WIDGET_MESSAGES, WidgetError, widgetApi, type WidgetConfig, type WidgetMessage } from "./api";
+import { ATTACHMENT_TYPES, WIDGET_MESSAGES, WidgetError, widgetApi, type WidgetConfig, type WidgetMessage } from "./api";
 import { renderRich } from "./format";
 import { WIDGET_CSS } from "./styles";
 
@@ -21,6 +21,7 @@ const ICONS = {
   minimize: svg('<path d="M6 9l6 6 6-6"/>'),
   restart: svg('<path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5"/>'),
   send: svg('<path d="M12 19V5"/><path d="M5 12l7-7 7 7"/>'),
+  attach: svg('<path d="M21 11.5l-8.6 8.6a5.5 5.5 0 0 1-7.8-7.8l8.6-8.6a3.7 3.7 0 0 1 5.2 5.2l-8.6 8.6a1.8 1.8 0 0 1-2.6-2.6L15 7"/>'),
   x: svg('<path d="M18 6L6 18M6 6l12 12"/>'),
 };
 
@@ -168,7 +169,14 @@ export async function mountWidget(opts: MountOptions): Promise<{ root: ShadowRoo
   const send = iconButton("send", ICONS.send, "Send");
   send.type = "submit";
   send.disabled = true;
-  field.append(input, send);
+  // 6.11: a picture or PDF of what the visitor needs.
+  const attach = iconButton("attach", ICONS.attach, "Attach a picture or PDF");
+  const file = el("input");
+  file.type = "file";
+  file.accept = ATTACHMENT_TYPES.join(",");
+  file.hidden = true;
+  attach.disabled = !config.active;
+  field.append(attach, file, input, send);
   const count = el("div", "count");
   count.hidden = true;
   form.append(field, count);
@@ -313,6 +321,45 @@ export async function mountWidget(opts: MountOptions): Promise<{ root: ShadowRoo
     loaded = false;
     void loadHistory();
     input.focus();
+  });
+
+  attach.addEventListener("click", () => {
+    if (!busy) file.click();
+  });
+  file.addEventListener("change", async () => {
+    const chosen = file.files?.[0];
+    file.value = "";
+    if (!chosen || busy) return;
+    busy = true;
+    restart.disabled = true;
+    attach.disabled = true;
+    updateInput();
+    chips?.remove();
+    chips = null;
+    bubble({ role: "user", content: `Attached: ${chosen.name}` });
+    let attached = false;
+    try {
+      const res = await api.attach(conversationId, chosen);
+      conversationId = res.conversationId;
+      store(opts.siteKey, conversationId);
+      attached = true;
+    } catch (err) {
+      if (err instanceof WidgetError && err.conversationId) {
+        conversationId = err.conversationId;
+        store(opts.siteKey, conversationId);
+      }
+      bubble({ role: "error", content: err instanceof WidgetError ? err.message : WIDGET_MESSAGES.unknown });
+    } finally {
+      busy = false;
+      restart.disabled = false;
+      attach.disabled = false;
+      updateInput();
+    }
+    // The assistant answers the file like a message (it is in the history now).
+    if (attached) {
+      input.value = `I attached ${chosen.name}.`;
+      form.requestSubmit();
+    }
   });
 
   form.addEventListener("submit", async (e) => {

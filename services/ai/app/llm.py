@@ -202,8 +202,21 @@ def make_usage(
     )
 
 
+def claude_file_block(f) -> dict:
+    kind = "document" if f.media_type == "application/pdf" else "image"
+    return {"type": kind, "source": {"type": "base64", "media_type": f.media_type, "data": f.data}}
+
+
 def to_claude_messages(messages: list[ChatMessage]) -> list[BetaMessageParam]:
-    return [{"role": message.role, "content": message.content} for message in messages]
+    out: list[BetaMessageParam] = []
+    for message in messages:
+        if message.files:
+            # 6.11: files first, then the question about them (Claude reads them in order).
+            blocks = [claude_file_block(f) for f in message.files]
+            out.append({"role": message.role, "content": [*blocks, {"type": "text", "text": message.content}]})
+        else:
+            out.append({"role": message.role, "content": message.content})
+    return out
 
 
 def reply_text(response: BetaMessage) -> str:

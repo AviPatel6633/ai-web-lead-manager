@@ -3,6 +3,16 @@ from typing import Literal
 from pydantic import BaseModel, Field, model_validator
 
 
+ATTACHMENT_TYPES = ("image/png", "image/jpeg", "image/webp", "image/gif", "application/pdf")
+
+
+class FileBlock(BaseModel):
+    """An image or PDF sent to the model with a message (6.11), base64 encoded."""
+
+    media_type: Literal["image/png", "image/jpeg", "image/webp", "image/gif", "application/pdf"]
+    data: str = Field(min_length=1)
+
+
 class ChatMessage(BaseModel):
     role: Literal["user", "assistant"]
     # apps/api limits what a visitor types to 4,000 characters (step 2.4). Saved
@@ -12,6 +22,8 @@ class ChatMessage(BaseModel):
     # The message's size in tokens, as saved by apps/api (G4): exact for replies,
     # characters / 4 for visitor messages. Optional so older callers still work.
     tokens: int | None = Field(default=None, ge=0)
+    # 6.11: files shown to the model with this message (used by /attachments/read).
+    files: list[FileBlock] = Field(default_factory=list, exclude=True)
 
 
 class KnowledgeChunk(BaseModel):
@@ -120,3 +132,18 @@ class Lead(BaseModel):
 class ExtractResponse(BaseModel):
     lead: Lead
     usage: list[LLMUsage]
+
+
+class AttachmentRequest(BaseModel):
+    filename: str = Field(min_length=1, max_length=200)
+    media_type: Literal["image/png", "image/jpeg", "image/webp", "image/gif", "application/pdf"]
+    # 5 MB of file is ~6.7 MB of base64.
+    data: str = Field(min_length=1, max_length=7_000_000)
+
+
+class AttachmentResponse(BaseModel):
+    text: str
+    # "text" when a PDF's own text was enough; "model" when the LLM read the file.
+    method: Literal["text", "model"]
+    usage: list[LLMUsage]
+    safety: list[SafetyFlag] = []

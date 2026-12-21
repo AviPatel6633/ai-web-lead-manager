@@ -1,6 +1,6 @@
 // The embeddable widget, mounted in jsdom with a fake API.
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { WIDGET_MESSAGES } from "../src/widget/api";
+import { shownContent, WIDGET_MESSAGES } from "../src/widget/api";
 import { mountWidget } from "../src/widget/widget";
 
 const ID = "6f1c2a8e-3b4d-4c5e-9f60-718293a4b5c6";
@@ -210,5 +210,38 @@ describe("widget streaming (6.3)", () => {
     expect(texts(root)).toContain("Cleaning is Rs 1,500.");
     expect(root.querySelector(".msg.assistant strong")?.textContent).toBe("Rs 1,500");
     expect(localStorage.getItem("ailead:acme:conversation")).toBe(ID);
+  });
+
+  it("attaches a picture, then asks the assistant about it (6.11)", async () => {
+    const { root, fetchFn } = await mount({
+      [`POST ${BASE}/attachments`]: [201, { conversationId: ID, attachmentId: "a1", filename: "sign.png", text: "3 signs" }],
+      [`POST ${BASE}/chat/stream`]: [200, { conversationId: ID, reply: "Thanks! Three signs, noted." }],
+    });
+    await open(root);
+    const input = root.querySelector('input[type="file"]') as HTMLInputElement;
+    const picture = new File([new Uint8Array([137, 80, 78, 71])], "sign.png", { type: "image/png" });
+    Object.defineProperty(input, "files", { value: [picture], configurable: true });
+    input.dispatchEvent(new Event("change"));
+    for (let i = 0; i < 15; i++) await flush();
+    expect(texts(root)).toEqual(expect.arrayContaining(["Attached: sign.png", "I attached sign.png.", "Thanks! Three signs, noted."]));
+    const sent = JSON.parse(String((fetchFn.mock.calls.find((c) => String(c[0]).endsWith("/attachments"))![1] as RequestInit).body));
+    expect(sent).toMatchObject({ conversationId: null, filename: "sign.png", media_type: "image/png", content_base64: "iVBORw==" });
+    expect(localStorage.getItem("ailead:acme:conversation")).toBe(ID);
+  });
+
+  it("refuses other file types without a request", async () => {
+    const { root, fetchFn } = await mount({});
+    await open(root);
+    const input = root.querySelector('input[type="file"]') as HTMLInputElement;
+    Object.defineProperty(input, "files", { value: [new File(["x"], "notes.docx", { type: "application/msword" })], configurable: true });
+    input.dispatchEvent(new Event("change"));
+    for (let i = 0; i < 5; i++) await flush();
+    expect(texts(root)).toContain(WIDGET_MESSAGES.fileType);
+    expect(fetchFn.mock.calls.some((c) => String(c[0]).endsWith("/attachments"))).toBe(false);
+  });
+
+  it("shows only the file name for a saved attachment message", () => {
+    expect(shownContent({ role: "user", content: "[Attached file: brief.pdf]\nBudget Rs 1 lakh" })).toBe("Attached: brief.pdf");
+    expect(shownContent({ role: "assistant", content: "[Attached file: x]\ny" })).toContain("[Attached file");
   });
 });

@@ -148,6 +148,13 @@ textarea::placeholder { color: #94a3b8; }
 .send svg { width: 18px; height: 18px; }
 .send:hover:not(:disabled) { transform: scale(1.06); }
 .send:disabled { opacity: .35; cursor: default; }
+.attach {
+  flex: none; width: 32px; height: 36px; margin-left: -8px; display: grid; place-items: center;
+  color: var(--muted); border-radius: 50%; transition: color .15s;
+}
+.attach svg { width: 18px; height: 18px; }
+.attach:hover:not(:disabled) { color: var(--brand); }
+.attach:disabled { opacity: .35; cursor: default; }
 .count { font-size: 11px; color: var(--muted); text-align: right; padding: 4px 6px 0; }
 .count[hidden] { display: none; }
 

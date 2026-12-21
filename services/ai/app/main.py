@@ -29,6 +29,7 @@ from app.knowledge.answer import citations, decide_search, knowledge_prompt, sea
 from app.knowledge.chunking import STRATEGIES, chunk
 from app.knowledge.embeddings import embed_batched, get_embedder
 from app.knowledge.rerank import rerank
+from app.attachments import AttachmentError, read_attachment
 from app.leads import build_lead
 from app.safety import pii
 from app.safety.injection import clean_excerpt, looks_like_injection
@@ -36,6 +37,8 @@ from app.safety.moderation import SAFE_REPLY, moderate
 from app.safety.output import check_reply
 from app.prompts import PROMPT_VERSIONS
 from app.schemas import (
+    AttachmentRequest,
+    AttachmentResponse,
     ChatRequest,
     ChatResponse,
     ExtractRequest,
@@ -367,3 +370,14 @@ async def rerank_documents(body: RerankRequest) -> dict:
         "results": [{"index": i, "score": s} for i, s in order],
         "usage": [usage.model_dump()] if usage else [],
     }
+
+
+@app.post("/attachments/read")
+async def read_visitor_attachment(
+    body: AttachmentRequest, llm: Annotated[LLMClient, Depends(get_llm_client)]
+) -> AttachmentResponse:
+    """6.11: what a visitor's image or PDF says, as text for the chat and the lead."""
+    try:
+        return await read_attachment(llm, body)
+    except AttachmentError as exc:
+        return JSONResponse(status_code=422, content={"detail": str(exc)})

@@ -36,9 +36,22 @@ def openai_error(provider: str, exc: Exception) -> Exception:
     return LLMError(f"Could not reach {provider}: {exc}")
 
 
+def openai_file_part(f) -> dict:
+    url = f"data:{f.media_type};base64,{f.data}"
+    if f.media_type == "application/pdf":
+        return {"type": "file", "file": {"filename": "attachment.pdf", "file_data": url}}
+    return {"type": "image_url", "image_url": {"url": url}}
+
+
+def openai_content(m: ChatMessage):
+    if not m.files:
+        return m.content
+    return [*(openai_file_part(f) for f in m.files), {"type": "text", "text": m.content}]
+
+
 def to_openai_messages(system: str, messages: list[ChatMessage]) -> list[dict]:
     return [{"role": "system", "content": system}] + [
-        {"role": m.role, "content": m.content} for m in messages
+        {"role": m.role, "content": openai_content(m)} for m in messages
     ]
 
 

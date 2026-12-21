@@ -6,6 +6,8 @@ import type { Pool } from "../db/pool.js";
 import { withTransaction } from "../db/transaction.js";
 import { estimateTokens, toHistory, type HistoryTurn } from "./history.js";
 import { formatSse, readSse } from "./sse.js";
+import { attachmentHandler } from "./attachments.js";
+import { safetyFlags, type SafetyFlag } from "./safety.js";
 import { hasKnowledge } from "../knowledge/repository.js";
 import { hybridSearch } from "../knowledge/search.js";
 import type { Website } from "../websites/repository.js";
@@ -67,19 +69,6 @@ interface AiReply {
   safety?: SafetyFlag[];
 }
 
-export interface SafetyFlag {
-  kind: string;
-  detail?: Record<string, unknown>;
-}
-
-const SAFETY_KINDS = new Set(["input_flagged", "output_flagged", "injection", "indirect_injection", "invented_price", "off_topic"]);
-
-export function safetyFlags(raw: unknown): SafetyFlag[] {
-  if (!Array.isArray(raw)) return [];
-  return raw.filter(
-    (f): f is SafetyFlag => typeof f === "object" && f !== null && SAFETY_KINDS.has((f as SafetyFlag).kind),
-  );
-}
 
 function isUsage(u: unknown): u is CallUsage {
   const x = u as Record<string, unknown>;
@@ -460,8 +449,12 @@ export function chatRouter({ config, db, fetch: fetchFn }: ChatDeps): Router {
   });
 
   // A saved chat, so the page can show it again after a refresh (2.7).
+  // 6.11: a picture or PDF from the visitor, read into the conversation.
+  router.post("/attachments", ...attachmentHandler({ config, db, fetch: fetchFn }));
+
   // Until login exists (Phase 7) the random id is the only key (D2), and there
   // is deliberately no route that lists every conversation.
+
   router.get("/conversations/:id/messages", async (req: Request, res: Response) => {
     const id = String(req.params.id);
     if (!UUID.test(id)) {
