@@ -11,8 +11,8 @@
 
 services:
   postgres:
-    # Major version pinned. `docker compose pull` brings bug-fix releases (18.x), never 19.
-    image: postgres:18
+    # PostgreSQL 18 with the pgvector extension (Phase 5). Major version pinned.
+    image: pgvector/pgvector:pg18
     environment:
       # Read by the image only when it creates a new, empty database (first start).
       POSTGRES_USER: leadmanager

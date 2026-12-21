@@ -2,6 +2,7 @@ import express, { type Request, type Response } from "express";
 import { chatRouter } from "./chat/routes.js";
 import type { Config } from "./config.js";
 import type { Pool } from "./db/pool.js";
+import { knowledgeRouter } from "./knowledge/routes.js";
 import { leadsRouter } from "./leads/routes.js";
 
 export interface AppDeps {
@@ -14,7 +15,9 @@ export interface AppDeps {
 
 export function createApp({ config, db, fetch: fetchFn = fetch }: AppDeps) {
   const app = express();
-  app.use(express.json({ limit: "1mb" }));
+  // Uploads have their own, bigger limit (knowledge/routes.ts).
+  const json = express.json({ limit: "1mb" });
+  app.use((req, res, next) => (req.path === "/api/documents" && req.method === "POST" ? next() : json(req, res, next)));
 
   app.get("/api/health", (_req: Request, res: Response) => {
     res.json({ status: "ok" });
@@ -24,6 +27,8 @@ export function createApp({ config, db, fetch: fetchFn = fetch }: AppDeps) {
   app.use("/api", chatRouter({ config, db, fetch: fetchFn }));
   // Leads and ending a chat (Phase 4).
   app.use("/api", leadsRouter({ config, db }));
+  // Knowledge base (Phase 5).
+  app.use("/api", knowledgeRouter({ config, db, fetch: fetchFn }));
 
   return app;
 }

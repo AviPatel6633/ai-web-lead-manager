@@ -90,16 +90,18 @@ export interface ReplyToSave {
   usage: CallUsage[];
   // A new rolling summary and the id of the last message it covers (2.6).
   summary: { text: string; throughId: string } | null;
+  // Knowledge chunk ids the reply cites (5.9).
+  citations?: string[];
 }
 
 // Saves the reply, every LLM call and any new summary. Run it inside
 // withTransaction: they are saved together or not at all.
 export async function saveReply(client: PoolClient, r: ReplyToSave): Promise<string> {
   const msg = await client.query<{ id: string }>(
-    `insert into messages (conversation_id, role, content, tokens)
-     values ($1, 'assistant', $2, $3)
+    `insert into messages (conversation_id, role, content, tokens, citations)
+     values ($1, 'assistant', $2, $3, $4)
      returning id::text as id`,
-    [r.conversationId, r.reply, r.replyTokens],
+    [r.conversationId, r.reply, r.replyTokens, r.citations?.length ? JSON.stringify(r.citations) : null],
   );
   const messageId = msg.rows[0]!.id;
   await insertCalls(client, r.conversationId, messageId, r.usage);

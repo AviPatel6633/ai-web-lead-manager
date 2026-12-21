@@ -4,6 +4,8 @@ import type { Pool } from "../db/pool.js";
 import { withTransaction } from "../db/transaction.js";
 import { insertCalls, loadHistory, type CallUsage } from "../chat/repository.js";
 import { parseExtractedLead, upsertLead } from "../leads/repository.js";
+import { readFile } from "node:fs/promises";
+import { getDocument, replaceChunks, setDocumentStatus } from "../knowledge/repository.js";
 import { enqueue, type Job } from "./queue.js";
 
 export interface JobDeps {
@@ -114,10 +116,39 @@ async function collectBatch(deps: JobDeps, batchId: string, conversationIds: str
   }
 }
 
+// --- Knowledge base ingestion (5.2-5.5) ---
+
+async function ingestDocument(deps: JobDeps, documentId: string): Promise<void> {
+  const doc = await getDocument(deps.db, documentId);
+  if (!doc) return; // deleted meanwhile
+  await setDocumentStatus(deps.db, documentId, "processing");
+  const bytes = await readFile(doc.storage_path);
+  const res = await deps.fetch(`${deps.config.aiServiceUrl}/documents/ingest`, {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify({ filename: doc.filename, content_base64: bytes.toString("base64"), strategy: doc.chunk_strategy }),
+    signal: AbortSignal.timeout(300_000),
+  });
+  const body = (await res.json().catch(() => null)) as any;
+  if (res.status === 415 || res.status === 422) {
+    // The file itself is the problem: retrying won't help.
+    await setDocumentStatus(deps.db, documentId, "failed", String(body?.detail ?? "unreadable file"));
+    return;
+  }
+  if (!res.ok || !Array.isArray(body?.chunks)) throw new Error(`AI service ingest returned ${res.status}`);
+  await withTransaction(deps.db, async (client) => {
+    await replaceChunks(client, documentId, String(body.title || doc.filename), body.chunks);
+    await insertCalls(client, null, null, body.usage ?? []);
+  });
+}
+
 export async function runJob(deps: JobDeps, job: Job): Promise<void> {
   switch (job.kind) {
     case "extract_lead":
       await extractLead(deps, String(job.payload.conversationId));
+      return;
+    case "ingest_document":
+      await ingestDocument(deps, String(job.payload.documentId));
       return;
     case "rescore_batch":
       await rescoreBatch(deps);

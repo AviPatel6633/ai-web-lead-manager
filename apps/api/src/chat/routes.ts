@@ -6,6 +6,8 @@ import type { Pool } from "../db/pool.js";
 import { withTransaction } from "../db/transaction.js";
 import { estimateTokens, toHistory, type HistoryTurn } from "./history.js";
 import { formatSse, readSse } from "./sse.js";
+import { hasKnowledge } from "../knowledge/repository.js";
+import { hybridSearch } from "../knowledge/search.js";
 import {
   conversationExists,
   createConversation,
@@ -51,6 +53,8 @@ interface AiReply {
   // From step 2.6: the new rolling summary, and how many of the turns we sent
   // (counted from the oldest) it now covers.
   summary?: { text: string; covers: number } | null;
+  // Knowledge chunk ids the reply cites (5.9).
+  citations?: string[];
 }
 
 function isUsage(u: unknown): u is CallUsage {
@@ -60,7 +64,7 @@ function isUsage(u: unknown): u is CallUsage {
     typeof x.task === "string" && typeof x.model === "string" &&
     Number.isInteger(x.input_tokens) && Number.isInteger(x.output_tokens) &&
     typeof x.cost_usd === "number" && Number.isInteger(x.latency_ms) &&
-    (x.provider === undefined || ["anthropic", "openai", "ollama"].includes(x.provider as string)) &&
+    (x.provider === undefined || ["anthropic", "openai", "ollama", "voyage", "fake"].includes(x.provider as string)) &&
     (x.time_to_first_token_ms === undefined || x.time_to_first_token_ms === null ||
       Number.isInteger(x.time_to_first_token_ms))
   );
@@ -113,17 +117,32 @@ function withId(body: object, conversationId: string | null): object {
   return conversationId ? { ...body, conversationId } : body;
 }
 
+interface KnowledgeChunk {
+  id: string;
+  title: string;
+  heading: string | null;
+  content: string;
+}
+
 interface Turn {
   conversationId: string;
   summary: string;
   history: HistoryTurn[];
+  // Phase 5: chunks found for this message ("always" mode) and what finding them cost.
+  context: KnowledgeChunk[];
+  searchUsage: CallUsage[];
+  searchScope: string | null;
 }
 
 type TurnResult = Turn | { status: number; body: object };
 
 // Step 1 of every chat turn: save the visitor's message first (D6), then load
 // the history (D4). Shared by /chat and /chat/stream.
-async function beginTurn(db: Pool, input: { conversationId: string | null; message: string }): Promise<TurnResult> {
+async function beginTurn(
+  deps: ChatDeps,
+  input: { conversationId: string | null; message: string },
+): Promise<TurnResult> {
+  const { db, config } = deps;
   let conversationId = input.conversationId;
   try {
     if (conversationId === null) {
@@ -133,10 +152,36 @@ async function beginTurn(db: Pool, input: { conversationId: string | null; messa
     }
     await saveVisitorMessage(db, conversationId, input.message);
     const saved = await loadHistory(db, conversationId);
-    return { conversationId, summary: saved.summary, history: toHistory(saved.messages) };
+    const turn: Turn = {
+      conversationId,
+      summary: saved.summary,
+      history: toHistory(saved.messages),
+      context: [],
+      searchUsage: [],
+      searchScope: null,
+    };
+    await addKnowledge(deps, turn, input.message);
+    return turn;
   } catch (err) {
     console.error("Database error before calling the AI service:", err);
     return { status: 503, body: withId({ detail: "Database unavailable" }, conversationId) };
+  }
+}
+
+// Phase 5: find the business's documents for this message. A failed search never
+// blocks the chat: the reply just comes without excerpts.
+async function addKnowledge(deps: ChatDeps, turn: Turn, message: string): Promise<void> {
+  try {
+    if (!(await hasKnowledge(deps.db))) return;
+    if (deps.config.knowledgeMode === "tool") {
+      turn.searchScope = "default"; // the tenant (org/website) from Phase 7
+      return;
+    }
+    const found = await hybridSearch(deps, message, 5);
+    turn.context = found.chunks.map(({ id, title, heading, content }) => ({ id, title, heading, content }));
+    turn.searchUsage = found.usage;
+  } catch (err) {
+    console.error("Knowledge search failed, answering without it:", err);
   }
 }
 
@@ -144,6 +189,8 @@ function aiRequestBody(turn: Turn): string {
   return JSON.stringify({
     summary: turn.summary,
     messages: turn.history.map(({ role, content, tokens }) => ({ role, content, tokens })),
+    context: turn.context,
+    search_scope: turn.searchScope,
   });
 }
 
@@ -162,8 +209,9 @@ async function saveTurn(db: Pool, turn: Turn, ai: AiReply): Promise<void> {
       reply: ai.reply,
       // G4: a reply's size is exact: the chat call's output tokens.
       replyTokens: chatCall?.output_tokens ?? estimateTokens(ai.reply),
-      usage: ai.usage,
+      usage: [...turn.searchUsage, ...ai.usage],
       summary: summaryUpdate,
+      citations: Array.isArray(ai.citations) ? ai.citations.filter((c) => typeof c === "string") : [],
     }),
   );
 }
@@ -179,7 +227,7 @@ export function chatRouter({ config, db, fetch: fetchFn }: ChatDeps): Router {
     }
 
     // 1. Save the visitor's message first (D6), then load the history (D4).
-    const turn = await beginTurn(db, input);
+    const turn = await beginTurn({ config, db, fetch: fetchFn }, input);
     if ("status" in turn) {
       res.status(turn.status).json(turn.body);
       return;
@@ -248,7 +296,7 @@ export function chatRouter({ config, db, fetch: fetchFn }: ChatDeps): Router {
       res.status(422).json({ detail: input.error });
       return;
     }
-    const turn = await beginTurn(db, input);
+    const turn = await beginTurn({ config, db, fetch: fetchFn }, input);
     if ("status" in turn) {
       res.status(turn.status).json(turn.body);
       return;

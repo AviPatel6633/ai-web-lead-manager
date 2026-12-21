@@ -104,7 +104,7 @@ describe("POST /api/chat", () => {
     expect(res.body.reply).toBe("Hi! What do you need?");
     expect(res.body.conversationId).toMatch(UUID);
     // G4: "Hello there" is 11 characters, so ceil(11 / 4) = 3 tokens.
-    expect(sentToAi(fetchFn)).toEqual({
+    expect(sentToAi(fetchFn)).toMatchObject({
       summary: "",
       messages: [{ role: "user", content: "Hello there", tokens: 3 }],
     });
@@ -347,7 +347,7 @@ describe("rolling summary (2.6)", () => {
 
     await request(appWith(fetchFn)).post("/api/chat").send({ conversationId: id, message: "Remember me?" });
 
-    expect(sentToAi(fetchFn)).toEqual({
+    expect(sentToAi(fetchFn)).toMatchObject({
       summary: "Visitor is Asha.",
       messages: [
         { role: "user", content: "newer question", tokens: 4 },

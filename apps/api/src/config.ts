@@ -30,6 +30,12 @@ export interface Config {
   adminToken?: string;
   // UTC hour for the nightly re-scoring batch (4.14); -1 turns it off.
   rescoreHourUtc?: number;
+  // Phase 5: where uploaded files are kept, the secret services/ai sends to
+  // /api/internal/search, and whether to search before every reply ("always")
+  // or let the model decide ("tool", set the same in services/ai/.env).
+  uploadDir?: string;
+  internalToken?: string;
+  knowledgeMode?: "always" | "tool";
 }
 
 function readNumber(name: string, fallback: number): number {
@@ -76,5 +82,8 @@ export function loadConfig(): Config {
     conversationIdleMinutes: readNumber("CONVERSATION_IDLE_MINUTES", 10),
     adminToken: process.env.ADMIN_TOKEN ?? "",
     rescoreHourUtc: process.env.RESCORE_HOUR_UTC === undefined ? 21 : Number(process.env.RESCORE_HOUR_UTC),
+    uploadDir: process.env.UPLOAD_DIR || new URL("../uploads", import.meta.url).pathname,
+    internalToken: process.env.INTERNAL_TOKEN ?? "",
+    knowledgeMode: process.env.KNOWLEDGE_MODE === "tool" ? "tool" : "always",
   };
 }

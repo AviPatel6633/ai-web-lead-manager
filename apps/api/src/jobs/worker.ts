@@ -1,6 +1,7 @@
 // The worker loop (4.11): end idle chats, then run ready jobs one by one.
 import { claim, complete, enqueue, fail, releaseStuck } from "./queue.js";
 import { runJob, type JobDeps } from "./handlers.js";
+import { setDocumentStatus } from "../knowledge/repository.js";
 
 export interface WorkerOptions {
   idleMinutes: number;
@@ -51,6 +52,9 @@ export async function runOnce(deps: JobDeps, opts: WorkerOptions): Promise<numbe
       await complete(deps.db, job.id);
     } catch (err) {
       const outcome = await fail(deps.db, job, err);
+      if (outcome === "failed" && job.kind === "ingest_document") {
+        await setDocumentStatus(deps.db, String(job.payload.documentId), "failed", String(err).slice(0, 500));
+      }
       console.error(`Job ${job.id} (${job.kind}) failed, ${outcome === "retry" ? "will retry" : "giving up"}:`, err);
     }
   }

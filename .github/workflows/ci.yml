@@ -39,7 +39,7 @@ jobs:
     # The password is a throwaway: this database lives only for this job.
     services:
       postgres:
-        image: postgres:18
+        image: pgvector/pgvector:pg18
         env:
           POSTGRES_USER: leadmanager
           POSTGRES_PASSWORD: leadmanager_dev
