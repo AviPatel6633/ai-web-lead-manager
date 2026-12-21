@@ -38,7 +38,9 @@ class FakeLLM:
         self.error = error
         self.calls: list[tuple[str, list[ChatMessage], str]] = []
 
-    async def generate(self, system: str, messages: list[ChatMessage], task: str) -> LLMResult:
+    async def generate(
+        self, system: str, messages: list[ChatMessage], task: str, max_tokens: int | None = None
+    ) -> LLMResult:
         self.calls.append((system, messages, task))
         if self.error:
             raise self.error
@@ -84,6 +86,7 @@ def test_chat_returns_llm_reply_and_its_usage(use_llm):
     assert response.json() == {
         "reply": "Hello there",
         "usage": [fake_usage("chat").model_dump()],
+        "summary": None,  # a short chat writes no summary (2.6)
     }
     system, messages, task = llm.calls[0]
     assert system == SYSTEM_PROMPT

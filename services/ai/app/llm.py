@@ -72,7 +72,9 @@ class LLMResult:
 
 
 class LLMClient(Protocol):
-    async def generate(self, system: str, messages: list[ChatMessage], task: str) -> LLMResult: ...
+    async def generate(
+        self, system: str, messages: list[ChatMessage], task: str, max_tokens: int | None = None
+    ) -> LLMResult: ...
 
 
 def to_claude_messages(messages: list[ChatMessage]) -> list[BetaMessageParam]:
@@ -123,7 +125,10 @@ class ClaudeClient:
                 )
                 await asyncio.sleep(delay)
 
-    async def generate(self, system: str, messages: list[ChatMessage], task: str) -> LLMResult:
+    async def generate(
+        self, system: str, messages: list[ChatMessage], task: str, max_tokens: int | None = None
+    ) -> LLMResult:
+        """One LLM call. `max_tokens` caps this call's output (default LLM_MAX_TOKENS)."""
         task = task or "unknown"
         fallback_options = {}
         model = model_for_task(task)
@@ -138,7 +143,7 @@ class ClaudeClient:
             response = await self._create_with_retries(
                 task=task,
                 model=model,
-                max_tokens=self._max_tokens,
+                max_tokens=max_tokens or self._max_tokens,
                 system=system,
                 messages=to_claude_messages(messages),
                 # Chat replies are short; low effort keeps them fast and cheap.
