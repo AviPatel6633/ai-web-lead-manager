@@ -7,7 +7,7 @@ import express, { Router, type Request, type Response } from "express";
 import type { Config } from "../config.js";
 import type { Pool } from "../db/pool.js";
 import { requireAdmin } from "../http/adminAuth.js";
-import { enqueue } from "../jobs/queue.js";
+import { queueOf, type JobQueue } from "../jobs/jobQueue.js";
 import { createDocument, listDocuments } from "./repository.js";
 import { hybridSearch } from "./search.js";
 
@@ -31,7 +31,7 @@ function internalOnly(token: string | undefined) {
   };
 }
 
-export function knowledgeRouter(deps: { config: Config; db: Pool; fetch: typeof fetch }): Router {
+export function knowledgeRouter(deps: { config: Config; db: Pool; fetch: typeof fetch; queue?: JobQueue }): Router {
   const { config, db } = deps;
   const router = Router();
   const admin = requireAdmin(config.adminToken);
@@ -61,7 +61,7 @@ export function knowledgeRouter(deps: { config: Config; db: Pool; fetch: typeof 
       await mkdir(dir, { recursive: true });
       await writeFile(path, bytes);
       const doc = await createDocument(db, { filename, sourceType: type, storagePath: path, contentHash: hash, strategy });
-      if (doc.created) await enqueue(db, "ingest_document", { documentId: doc.id }, { dedupeKey: doc.id });
+      if (doc.created) await queueOf(deps).enqueue("ingest_document", { documentId: doc.id }, { dedupeKey: doc.id });
       res.status(doc.created ? 202 : 200).json({ id: doc.id, status: doc.created ? "pending" : "exists" });
     } catch (err) {
       console.error("Saving an upload failed:", err);

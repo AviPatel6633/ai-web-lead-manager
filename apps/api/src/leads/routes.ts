@@ -4,12 +4,13 @@ import { Router, type Request, type Response } from "express";
 import type { Config } from "../config.js";
 import type { Pool } from "../db/pool.js";
 import { requireAdmin } from "../http/adminAuth.js";
-import { enqueue } from "../jobs/queue.js";
+import { queueOf, type JobQueue } from "../jobs/jobQueue.js";
 import { listLeads } from "./repository.js";
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
-export function leadsRouter({ config, db }: { config: Config; db: Pool }): Router {
+export function leadsRouter(deps: { config: Config; db: Pool; queue?: JobQueue }): Router {
+  const { config, db } = deps;
   const router = Router();
 
   router.get("/leads", requireAdmin(config.adminToken), async (req: Request, res: Response) => {
@@ -39,7 +40,7 @@ export function leadsRouter({ config, db }: { config: Config; db: Pool }): Route
         res.status(404).json({ detail: "Conversation not found" });
         return;
       }
-      await enqueue(db, "extract_lead", { conversationId: id }, { dedupeKey: id });
+      await queueOf(deps).enqueue("extract_lead", { conversationId: id }, { dedupeKey: id });
       res.status(202).json({ conversationId: id, status: "ended" });
     } catch (err) {
       console.error("Database error ending a conversation:", err);

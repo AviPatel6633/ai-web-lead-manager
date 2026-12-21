@@ -18,6 +18,13 @@ services:
       retries: 20
     # No ports: only containers on this network reach the database.
 
+  redis:
+    image: redis:8
+    restart: unless-stopped
+    command: ["redis-server", "--appendonly", "yes"]
+    volumes:
+      - redisdata:/data
+
   ai:
     build: ../services/ai
     restart: unless-stopped
@@ -25,6 +32,11 @@ services:
       LLM_API_KEY: ${LLM_API_KEY:?set LLM_API_KEY in deploy/.env}
       LLM_PROVIDERS: ${LLM_PROVIDERS:-anthropic}
       OPENAI_API_KEY: ${OPENAI_API_KEY:-}
+      EMBEDDING_PROVIDER: ${EMBEDDING_PROVIDER:-fake}
+      VOYAGE_API_KEY: ${VOYAGE_API_KEY:-}
+      RERANK_PROVIDER: ${RERANK_PROVIDER:-lexical}
+      API_INTERNAL_URL: http://api:4000
+      INTERNAL_TOKEN: ${INTERNAL_TOKEN}
 
   api:
     build:
@@ -36,11 +48,18 @@ services:
         condition: service_healthy
       ai:
         condition: service_started
+      redis:
+        condition: service_started
+    volumes:
+      - uploads:/data/uploads
     environment: &api_env
       DATABASE_URL: postgres://leadmanager:${POSTGRES_PASSWORD}@postgres:5432/leadmanager
       AI_SERVICE_URL: http://ai:8000
       ADMIN_TOKEN: ${ADMIN_TOKEN:?set ADMIN_TOKEN in deploy/.env}
       CONVERSATION_IDLE_MINUTES: ${CONVERSATION_IDLE_MINUTES:-10}
+      REDIS_URL: redis://redis:6379
+      INTERNAL_TOKEN: ${INTERNAL_TOKEN:?set INTERNAL_TOKEN in deploy/.env}
+      UPLOAD_DIR: /data/uploads
 
   worker:
     build:
@@ -48,6 +67,8 @@ services:
       dockerfile: apps/api/Dockerfile
     restart: unless-stopped
     command: ["node", "dist/worker-main.js"]
+    volumes:
+      - uploads:/data/uploads
     depends_on:
       api:
         condition: service_started
@@ -70,5 +91,7 @@ services:
 
 volumes:
   pgdata:
+  redisdata:
+  uploads:
   caddy_data:
   caddy_config:

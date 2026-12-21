@@ -1,4 +1,5 @@
 import { createApp } from "./app.js";
+import { RedisQueue } from "./jobs/jobQueue.js";
 import { loadConfig, loadEnvFile } from "./config.js";
 import { MigrationError, migrationStatus } from "./db/migrations.js";
 import { createPool, describeConnectionError } from "./db/pool.js";
@@ -23,7 +24,8 @@ try {
   process.exit(1);
 }
 
-const app = createApp({ config, db: pool });
+const queue = config.redisUrl ? await RedisQueue.connect(config.redisUrl) : undefined;
+const app = createApp({ config, db: pool, queue });
 
 app.listen(config.port, () => {
   console.log(`API listening on http://localhost:${config.port} (AI service: ${config.aiServiceUrl}, database ready)`);

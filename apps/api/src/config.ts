@@ -36,6 +36,8 @@ export interface Config {
   uploadDir?: string;
   internalToken?: string;
   knowledgeMode?: "always" | "tool";
+  // Redis for the job queue (5.5); empty = the PostgreSQL queue.
+  redisUrl?: string;
 }
 
 function readNumber(name: string, fallback: number): number {
@@ -85,5 +87,6 @@ export function loadConfig(): Config {
     uploadDir: process.env.UPLOAD_DIR || new URL("../uploads", import.meta.url).pathname,
     internalToken: process.env.INTERNAL_TOKEN ?? "",
     knowledgeMode: process.env.KNOWLEDGE_MODE === "tool" ? "tool" : "always",
+    redisUrl: process.env.REDIS_URL ?? "",
   };
 }

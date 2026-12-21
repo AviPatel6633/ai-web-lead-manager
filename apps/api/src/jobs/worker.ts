@@ -1,5 +1,5 @@
 // The worker loop (4.11): end idle chats, then run ready jobs one by one.
-import { claim, complete, enqueue, fail, releaseStuck } from "./queue.js";
+import { queueOf } from "./jobQueue.js";
 import { runJob, type JobDeps } from "./handlers.js";
 import { setDocumentStatus } from "../knowledge/repository.js";
 
@@ -13,11 +13,10 @@ export interface WorkerOptions {
 // Queues one rescore_batch a day, in the chosen UTC hour.
 export async function maybeScheduleRescore(deps: JobDeps, hourUtc: number | undefined, now: Date): Promise<boolean> {
   if (hourUtc === undefined || hourUtc < 0 || now.getUTCHours() !== hourUtc) return false;
-  const recent = await deps.db.query(
-    "select 1 from jobs where kind = 'rescore_batch' and created_at > now() - interval '20 hours' limit 1",
-  );
-  if (recent.rowCount) return false;
-  await enqueue(deps.db, "rescore_batch", {}, { dedupeKey: "nightly" });
+  const queue = queueOf(deps);
+  const last = await queue.lastEnqueued("rescore_batch");
+  if (last && now.getTime() - last.getTime() < 20 * 3600_000) return false;
+  await queue.enqueue("rescore_batch", {}, { dedupeKey: "nightly" });
   return true;
 }
 
@@ -32,26 +31,27 @@ export async function endIdleConversations(deps: JobDeps, idleMinutes: number): 
     [idleMinutes],
   );
   for (const row of res.rows) {
-    await enqueue(deps.db, "extract_lead", { conversationId: row.id }, { dedupeKey: row.id });
+    await queueOf(deps).enqueue("extract_lead", { conversationId: row.id }, { dedupeKey: row.id });
   }
   return res.rows.length;
 }
 
 // One pass: sweep, then run jobs until none is ready. Returns jobs run.
 export async function runOnce(deps: JobDeps, opts: WorkerOptions): Promise<number> {
-  await releaseStuck(deps.db);
+  const queue = queueOf(deps);
+  await queue.releaseStuck();
   await endIdleConversations(deps, opts.idleMinutes);
   await maybeScheduleRescore(deps, opts.rescoreHourUtc, (opts.now ?? (() => new Date()))());
   let ran = 0;
   for (;;) {
-    const job = await claim(deps.db);
+    const job = await queue.claim();
     if (!job) return ran;
     ran++;
     try {
       await runJob(deps, job);
-      await complete(deps.db, job.id);
+      await queue.complete(job);
     } catch (err) {
-      const outcome = await fail(deps.db, job, err);
+      const outcome = await queue.fail(job, err);
       if (outcome === "failed" && job.kind === "ingest_document") {
         await setDocumentStatus(deps.db, String(job.payload.documentId), "failed", String(err).slice(0, 500));
       }

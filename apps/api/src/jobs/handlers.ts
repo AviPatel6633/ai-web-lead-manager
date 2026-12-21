@@ -6,12 +6,15 @@ import { insertCalls, loadHistory, type CallUsage } from "../chat/repository.js"
 import { parseExtractedLead, upsertLead } from "../leads/repository.js";
 import { readFile } from "node:fs/promises";
 import { getDocument, replaceChunks, setDocumentStatus } from "../knowledge/repository.js";
-import { enqueue, type Job } from "./queue.js";
+import type { Job } from "./queue.js";
+import { queueOf, type JobQueue } from "./jobQueue.js";
 
 export interface JobDeps {
   config: Config;
   db: Pool;
   fetch: typeof fetch;
+  // Redis when REDIS_URL is set (5.5); PostgreSQL otherwise.
+  queue?: JobQueue;
 }
 
 // services/ai accepts at most 500 messages; older ones are in the summary anyway.
@@ -84,7 +87,7 @@ async function rescoreBatch(deps: JobDeps): Promise<void> {
   const items = await batchItems(deps, ids);
   if (items.length === 0) return;
   const { batch_id } = await aiJson(deps, "/batch/extract", { items });
-  await enqueue(deps.db, "collect_batch", { batchId: batch_id, conversationIds: ids }, { delayMs: COLLECT_EVERY_MS });
+  await queueOf(deps).enqueue("collect_batch", { batchId: batch_id, conversationIds: ids }, { delayMs: COLLECT_EVERY_MS });
 }
 
 async function collectBatch(deps: JobDeps, batchId: string, conversationIds: string[]): Promise<void> {
@@ -92,7 +95,7 @@ async function collectBatch(deps: JobDeps, batchId: string, conversationIds: str
   const status = await aiJson(deps, "/batch/collect", { batch_id: batchId, items });
   if (status.status !== "ended") {
     // Batches finish within 24 hours: look again later.
-    await enqueue(deps.db, "collect_batch", { batchId, conversationIds }, { delayMs: COLLECT_EVERY_MS });
+    await queueOf(deps).enqueue("collect_batch", { batchId, conversationIds }, { delayMs: COLLECT_EVERY_MS });
     return;
   }
   for (const entry of status.leads as Array<{ custom_id: string; lead: any; error: string | null; usage: CallUsage | null }>) {
