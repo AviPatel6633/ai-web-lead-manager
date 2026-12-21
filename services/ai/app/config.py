@@ -45,6 +45,19 @@ class Settings(BaseSettings):
     circuit_failure_threshold: int = Field(default=3, ge=1)
     circuit_cooldown_seconds: float = Field(default=30.0, gt=0)
 
+    # Phase 5: embeddings and reranking (fake = free, offline, word-based)
+    embedding_provider: str = "fake"
+    embedding_model: str = ""
+    voyage_api_key: str = ""
+    rerank_provider: str = "lexical"
+    # How the chat uses the knowledge base (5.9, 5.11): "always" searches before
+    # every reply; "tool" lets the model decide when to search.
+    knowledge_mode: str = "always"
+    # Where services/ai calls apps/api back to search in "tool" mode, and the
+    # shared secret it sends (same value as INTERNAL_TOKEN in apps/api/.env).
+    api_internal_url: str = "http://localhost:4000"
+    internal_token: str = ""
+
     def provider_order(self) -> list[str]:
         names = [p.strip().lower() for p in self.llm_providers.split(",") if p.strip()]
         return names or [self.llm_provider]

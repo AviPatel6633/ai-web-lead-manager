@@ -20,6 +20,15 @@ from app.llm import (
     stream_or_generate,
 )
 from app import batch as batch_api
+import base64
+
+from pydantic import BaseModel, Field
+
+from app.knowledge import parsing
+from app.knowledge.answer import citations, decide_search, knowledge_prompt, search_callback
+from app.knowledge.chunking import STRATEGIES, chunk
+from app.knowledge.embeddings import embed_batched, get_embedder
+from app.knowledge.rerank import rerank
 from app.leads import build_lead
 from app.prompts import PROMPT_VERSIONS
 from app.schemas import (
@@ -27,6 +36,7 @@ from app.schemas import (
     ChatResponse,
     ExtractRequest,
     ExtractResponse,
+    KnowledgeChunk,
     LLMUsage,
     SummaryUpdate,
 )
@@ -71,6 +81,7 @@ class PreparedChat:
     messages: list
     usage: list[LLMUsage]
     summary_update: SummaryUpdate | None
+    chunks: list[KnowledgeChunk]
 
 
 async def prepare_chat(request: ChatRequest, llm: LLMClient) -> PreparedChat:
@@ -99,7 +110,23 @@ async def prepare_chat(request: ChatRequest, llm: LLMClient) -> PreparedChat:
             summary = result.text
             summary_update = SummaryUpdate(text=result.text, covers=len(fitted.dropped))
 
-    return PreparedChat(system_prompt_with_summary(summary), fitted.kept, usage, summary_update)
+    # Phase 5: the business's documents. "always": apps/api searched already and
+    # sent the chunks. "tool": the model decides whether to search (5.11).
+    chunks = list(request.context)
+    searched = bool(chunks)
+    if not chunks and settings.knowledge_mode == "tool" and request.search_scope:
+        try:
+            query, decision_usage = await decide_search(llm, fitted.kept)
+            usage.append(decision_usage)
+            if query:
+                chunks = await search_callback(request.search_scope, query)
+                searched = True
+                logger.info("Searched the knowledge base for %r: %d chunks", query, len(chunks))
+        except LLMError as exc:
+            logger.warning("Knowledge search skipped: %s", exc)
+
+    system = system_prompt_with_summary(summary) + knowledge_prompt(chunks, searched)
+    return PreparedChat(system, fitted.kept, usage, summary_update, chunks)
 
 
 @app.post("/chat")
@@ -110,7 +137,12 @@ async def chat(
     prepared = await prepare_chat(request, llm)
     reply = await llm.generate(prepared.system, prepared.messages, task="chat")
     prepared.usage.append(chat_usage(reply.usage))
-    return ChatResponse(reply=reply.text, usage=prepared.usage, summary=prepared.summary_update)
+    return ChatResponse(
+        reply=reply.text,
+        usage=prepared.usage,
+        summary=prepared.summary_update,
+        citations=citations(reply.text, prepared.chunks),
+    )
 
 
 def chat_usage(usage: LLMUsage) -> LLMUsage:
@@ -152,7 +184,10 @@ async def chat_stream(
                 elif isinstance(event, LLMResult):
                     prepared.usage.append(chat_usage(event.usage))
                     done = ChatResponse(
-                        reply=event.text, usage=prepared.usage, summary=prepared.summary_update
+                        reply=event.text,
+                        usage=prepared.usage,
+                        summary=prepared.summary_update,
+                        citations=citations(event.text, prepared.chunks),
                     )
                     yield sse("done", done.model_dump())
         except (LLMError, LLMNotConfiguredError) as exc:
@@ -191,3 +226,78 @@ async def batch_extract(body: batch_api.BatchSubmit) -> dict[str, str]:
 async def batch_collect(body: batch_api.BatchCollect) -> batch_api.BatchStatus:
     """Step 4.14: the batch's status and, once ended, the validated and scored leads."""
     return await batch_api.collect(batch_api.batch_client().beta, body)
+
+
+# --- Knowledge base (Phase 5) ---
+
+
+class IngestRequest(BaseModel):
+    filename: str = Field(min_length=1, max_length=255)
+    content_base64: str = Field(max_length=20_000_000)
+    strategy: str = "heading"
+
+
+class IngestedChunk(BaseModel):
+    ord: int
+    heading: str | None
+    content: str
+    tokens: int
+    embedding: list[float]
+
+
+class IngestResponse(BaseModel):
+    title: str
+    chunks: list[IngestedChunk]
+    usage: list[LLMUsage]
+
+
+@app.post("/documents/ingest")
+async def ingest_document(body: IngestRequest) -> IngestResponse:
+    """5.2-5.4: parse a file, chunk it, embed the chunks. apps/api stores them."""
+    if body.strategy not in STRATEGIES:
+        return JSONResponse(status_code=422, content={"detail": f"strategy must be one of {STRATEGIES}"})
+    try:
+        doc = parsing.parse(body.filename, base64.b64decode(body.content_base64))
+    except parsing.UnsupportedDocument as exc:
+        return JSONResponse(status_code=415, content={"detail": str(exc)})
+    except Exception as exc:  # a broken PDF and the like
+        logger.warning("Could not parse %s: %s", body.filename, exc)
+        return JSONResponse(status_code=422, content={"detail": "The file could not be read"})
+    pieces = chunk(doc, body.strategy)
+    vectors, usage = await embed_batched(get_embedder(), [p.content for p in pieces], "document")
+    return IngestResponse(
+        title=doc.title,
+        chunks=[
+            IngestedChunk(ord=p.ord, heading=p.heading, content=p.content, tokens=p.tokens, embedding=v)
+            for p, v in zip(pieces, vectors, strict=True)
+        ],
+        usage=usage,
+    )
+
+
+class EmbedRequest(BaseModel):
+    texts: list[str] = Field(min_length=1, max_length=256)
+    input_type: str = "query"
+
+
+@app.post("/embed")
+async def embed(body: EmbedRequest) -> dict:
+    """5.6: the question's vector, for vector search in PostgreSQL."""
+    vectors, usage = await embed_batched(get_embedder(), body.texts, body.input_type)
+    return {"vectors": vectors, "usage": [u.model_dump() for u in usage]}
+
+
+class RerankRequest(BaseModel):
+    query: str
+    documents: list[str] = Field(max_length=100)
+    top_k: int = Field(default=5, ge=1, le=50)
+
+
+@app.post("/rerank")
+async def rerank_documents(body: RerankRequest) -> dict:
+    """5.8: reorder search candidates by how well they answer the question."""
+    order, usage = await rerank(body.query, body.documents, body.top_k)
+    return {
+        "results": [{"index": i, "score": s} for i, s in order],
+        "usage": [usage.model_dump()] if usage else [],
+    }

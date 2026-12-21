@@ -14,7 +14,20 @@ class ChatMessage(BaseModel):
     tokens: int | None = Field(default=None, ge=0)
 
 
+class KnowledgeChunk(BaseModel):
+    """A piece of the business's own documents, found by search (Phase 5)."""
+
+    id: str
+    title: str = ""
+    heading: str | None = None
+    content: str = Field(max_length=8_000)
+
+
 class ChatRequest(BaseModel):
+    # Knowledge base (5.9): chunks apps/api already found for this turn ("always" mode).
+    context: list[KnowledgeChunk] = Field(default_factory=list, max_length=20)
+    # "tool" mode (5.11): the model may search; apps/api's search callback is scoped by this.
+    search_scope: str | None = None
     # The rolling summary of everything before `messages` (step 2.6); empty until then.
     summary: str = Field(default="", max_length=20_000)
     # apps/api sends every message after the summary (D7), so this is a safety
@@ -61,6 +74,8 @@ class ChatResponse(BaseModel):
     # Every LLM call this request made, so apps/api can save their cost (D5).
     usage: list[LLMUsage]
     summary: SummaryUpdate | None = None
+    # Knowledge chunks the reply cites with [n] markers (5.9), by chunk id.
+    citations: list[str] = Field(default_factory=list)
 
 
 # --- Leads (Phase 4) ---

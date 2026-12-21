@@ -18,7 +18,14 @@ logger = logging.getLogger(__name__)
 
 
 # USD per 1M tokens. LLM_PRICES_PER_MTOK in .env adds or overrides entries.
-PRICES_PER_MTOK = {"claude-haiku-5-5": {"input": 0.1, "output": 0.5}}
+PRICES_PER_MTOK = {
+    "claude-haiku-5-5": {"input": 0.1, "output": 0.5},
+    # Embedding and rerank models: input only.
+    "voyage-3.5": {"input": 0.06, "output": 0.0},
+    "rerank-2.5": {"input": 0.05, "output": 0.0},
+    "text-embedding-3-small": {"input": 0.02, "output": 0.0},
+    "hashed-bag-of-words": {"input": 0.0, "output": 0.0},
+}
 
 
 def prices_for(model: str) -> dict[str, float] | None:
