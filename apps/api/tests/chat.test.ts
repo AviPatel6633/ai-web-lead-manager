@@ -357,3 +357,47 @@ describe("rolling summary (2.6)", () => {
     });
   });
 });
+
+describe("GET /api/conversations/:id/messages (2.7)", () => {
+  it("returns a saved chat, oldest first", async () => {
+    const fetchFn = vi.fn().mockResolvedValue(aiReply("What do you need?"));
+    const sent = await request(appWith(fetchFn)).post("/api/chat").send({ message: "Hello" });
+
+    const res = await request(appWith(vi.fn())).get(`/api/conversations/${sent.body.conversationId}/messages`);
+
+    expect(res.status).toBe(200);
+    expect(res.body.conversationId).toBe(sent.body.conversationId);
+    expect(res.body.messages.map((m: { role: string; content: string }) => [m.role, m.content])).toEqual([
+      ["user", "Hello"],
+      ["assistant", "What do you need?"],
+    ]);
+    expect(Number.isNaN(Date.parse(res.body.messages[0].createdAt))).toBe(false);
+  });
+
+  it.each(["00000000-0000-4000-8000-000000000000", "not-an-id"])("returns 404 for %s", async (id) => {
+    const res = await request(appWith(vi.fn())).get(`/api/conversations/${id}/messages`);
+
+    expect(res.status).toBe(404);
+    expect(res.body).toEqual({ detail: "Conversation not found" });
+  });
+
+  it("returns 503 when the database is down", async () => {
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    const downPool = createPool("postgres://leadmanager:x@127.0.0.1:1/leadmanager");
+    try {
+      const app = createApp({ config, db: downPool, fetch: vi.fn() as unknown as typeof fetch });
+
+      const res = await request(app).get("/api/conversations/00000000-0000-4000-8000-000000000000/messages");
+
+      expect(res.status).toBe(503);
+    } finally {
+      await downPool.end();
+    }
+  });
+
+  it("has no route that lists every conversation", async () => {
+    const res = await request(appWith(vi.fn())).get("/api/conversations");
+
+    expect(res.status).toBe(404);
+  });
+});

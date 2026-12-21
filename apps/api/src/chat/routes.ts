@@ -1,4 +1,4 @@
-// The chat routes (D4–D6). The browser sends only the new message; the history
+// The chat routes (D4–D6, 2.7). The browser sends only the new message; the history
 // comes from the database, so a browser can't slip in a fake earlier turn.
 import { Router, type Request, type Response } from "express";
 import type { Config } from "../config.js";
@@ -8,6 +8,7 @@ import { estimateTokens, toHistory, type HistoryTurn } from "./history.js";
 import {
   conversationExists,
   createConversation,
+  listMessages,
   loadHistory,
   saveReply,
   saveVisitorMessage,
@@ -182,6 +183,28 @@ export function chatRouter({ config, db, fetch: fetchFn }: ChatDeps): Router {
     }
 
     res.json({ conversationId: id, reply: ai.reply });
+  });
+
+  // A saved chat, so the page can show it again after a refresh (2.7).
+  // Until login exists (Phase 7) the random id is the only key (D2), and there
+  // is deliberately no route that lists every conversation.
+  router.get("/conversations/:id/messages", async (req: Request, res: Response) => {
+    const id = String(req.params.id);
+    if (!UUID.test(id)) {
+      res.status(404).json({ detail: "Conversation not found" });
+      return;
+    }
+    try {
+      const messages = await listMessages(db, id);
+      if (messages === null) {
+        res.status(404).json({ detail: "Conversation not found" });
+        return;
+      }
+      res.json({ conversationId: id, messages });
+    } catch (err) {
+      console.error("Database error loading a conversation:", err);
+      res.status(503).json({ detail: "Database unavailable" });
+    }
   });
 
   return router;

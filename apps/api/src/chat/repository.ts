@@ -121,3 +121,20 @@ export async function saveReply(client: PoolClient, r: ReplyToSave): Promise<str
   await client.query("update conversations set updated_at = now() where id = $1", [r.conversationId]);
   return messageId;
 }
+
+// A message as the page shows it when a chat is reopened (2.7).
+export interface ShownMessage {
+  role: "user" | "assistant";
+  content: string;
+  createdAt: string;
+}
+
+// Every message of a conversation, oldest first, or null if it doesn't exist.
+export async function listMessages(db: Db, conversationId: string): Promise<ShownMessage[] | null> {
+  if (!(await conversationExists(db, conversationId))) return null;
+  const res = await db.query<{ role: "user" | "assistant"; content: string; created_at: Date }>(
+    "select role, content, created_at from messages where conversation_id = $1 order by id",
+    [conversationId],
+  );
+  return res.rows.map((r) => ({ role: r.role, content: r.content, createdAt: r.created_at.toISOString() }));
+}
