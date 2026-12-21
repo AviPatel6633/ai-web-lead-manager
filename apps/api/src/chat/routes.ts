@@ -63,6 +63,22 @@ interface AiReply {
   summary?: { text: string; covers: number } | null;
   // Knowledge chunk ids the reply cites (5.9).
   citations?: string[];
+  // Guardrail flags the AI service raised for this turn (Phase 6).
+  safety?: SafetyFlag[];
+}
+
+export interface SafetyFlag {
+  kind: string;
+  detail?: Record<string, unknown>;
+}
+
+const SAFETY_KINDS = new Set(["input_flagged", "output_flagged", "injection", "indirect_injection", "invented_price", "off_topic"]);
+
+export function safetyFlags(raw: unknown): SafetyFlag[] {
+  if (!Array.isArray(raw)) return [];
+  return raw.filter(
+    (f): f is SafetyFlag => typeof f === "object" && f !== null && SAFETY_KINDS.has((f as SafetyFlag).kind),
+  );
 }
 
 function isUsage(u: unknown): u is CallUsage {
@@ -140,6 +156,7 @@ interface Turn {
   context: KnowledgeChunk[];
   searchUsage: CallUsage[];
   searchScope: string | null;
+  websiteId: string | null;
 }
 
 type TurnResult = Turn | { status: number; body: object };
@@ -169,6 +186,7 @@ async function beginTurn(
       context: [],
       searchUsage: [],
       searchScope: null,
+      websiteId,
     };
     await addKnowledge(deps, turn, input.message);
     return turn;
@@ -213,8 +231,8 @@ async function saveTurn(db: Pool, turn: Turn, ai: AiReply): Promise<void> {
     else console.error(`AI summary covers ${ai.summary.covers} turns, but only ${turn.history.length} were sent`);
   }
   const chatCall = ai.usage.find((u) => u.task === "chat");
-  await withTransaction(db, (client) =>
-    saveReply(client, {
+  await withTransaction(db, async (client) => {
+    await saveReply(client, {
       conversationId: turn.conversationId,
       reply: ai.reply,
       // G4: a reply's size is exact: the chat call's output tokens.
@@ -222,8 +240,15 @@ async function saveTurn(db: Pool, turn: Turn, ai: AiReply): Promise<void> {
       usage: [...turn.searchUsage, ...ai.usage],
       summary: summaryUpdate,
       citations: Array.isArray(ai.citations) ? ai.citations.filter((c) => typeof c === "string") : [],
-    }),
-  );
+    });
+    // Phase 6: what the guardrails caught, for the safety report and the dashboard.
+    for (const flag of safetyFlags(ai.safety)) {
+      await client.query(
+        "insert into safety_events (conversation_id, website_id, kind, detail) values ($1, $2, $3, $4)",
+        [turn.conversationId, turn.websiteId, flag.kind, JSON.stringify(flag.detail ?? {})],
+      );
+    }
+  });
 }
 
 export function chatRouter({ config, db, fetch: fetchFn }: ChatDeps): Router {
@@ -380,6 +405,11 @@ export function chatRouter({ config, db, fetch: fetchFn }: ChatDeps): Router {
         } else if (ev.event === "delta" && typeof data?.text === "string") {
           text += data.text;
           send("delta", { text: data.text });
+        } else if (ev.event === "replace" && typeof data?.text === "string") {
+          // Phase 6: an output check swapped the reply (an invented price, say).
+          // The browser replaces what it showed; a Stop now keeps the safe text.
+          text = data.text;
+          send("replace", { text: data.text });
         } else if (ev.event === "done") {
           const ai = parseAiReply(data);
           if (!ai) {

@@ -1,4 +1,5 @@
 import { createApp } from "./app.js";
+import { installRedactingConsole } from "./security/redact.js";
 import { createClient } from "redis";
 import { RedisQueue } from "./jobs/jobQueue.js";
 import { RedisLimiter } from "./security/rateLimit.js";
@@ -6,6 +7,7 @@ import { loadConfig, loadEnvFile } from "./config.js";
 import { MigrationError, migrationStatus } from "./db/migrations.js";
 import { createPool, describeConnectionError } from "./db/pool.js";
 
+installRedactingConsole();
 loadEnvFile();
 const config = loadConfig();
 const pool = createPool(config.databaseUrl);

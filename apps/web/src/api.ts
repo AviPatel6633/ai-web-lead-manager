@@ -88,6 +88,8 @@ export class StoppedError extends Error {
 
 export interface StreamOptions {
   onDelta: (text: string) => void;
+  // A guardrail swapped the reply (6.10): show this text instead of what streamed.
+  onReplace?: (text: string) => void;
   signal?: AbortSignal;
 }
 
@@ -120,7 +122,7 @@ async function* readEvents(body: ReadableStream<Uint8Array>): AsyncGenerator<{ e
 export async function streamChat(
   conversationId: string | null,
   message: string,
-  { onDelta, signal }: StreamOptions,
+  { onDelta, onReplace, signal }: StreamOptions,
 ): Promise<ChatReply> {
   const timeout = AbortSignal.timeout(REQUEST_TIMEOUT_MS);
   const combined = signal ? AbortSignal.any([signal, timeout]) : timeout;
@@ -161,6 +163,9 @@ export async function streamChat(
       else if (event === "delta" && typeof data?.text === "string") {
         text += data.text;
         onDelta(data.text);
+      } else if (event === "replace" && typeof data?.text === "string") {
+        text = data.text;
+        onReplace?.(data.text);
       } else if (event === "done") return { conversationId: data?.conversationId ?? id ?? "", reply: text };
       else if (event === "error") {
         const status = typeof data?.status === "number" ? data.status : 502;

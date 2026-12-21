@@ -56,6 +56,19 @@ describe("streaming chat (3.5)", () => {
     expect(localStorage.getItem("leadManager.currentChat")).toBe(ID);
   });
 
+  it("swaps the shown reply when a guardrail replaces it (6.10)", async () => {
+    const s = controllableStream();
+    render(<App />);
+    send("Price?");
+    s.push(sse("meta", { conversationId: ID }) + sse("delta", { text: "Only $5 today" }));
+    await screen.findByText("Only $5 today");
+    s.push(sse("replace", { text: "Our team will confirm the price." }) + sse("done", { conversationId: ID }));
+    s.end();
+    await screen.findByRole("button", { name: "Send" });
+    expect(screen.getByText("Our team will confirm the price.", { selector: "li" })).toBeTruthy();
+    expect(screen.queryByText("Only $5 today")).toBeNull();
+  });
+
   it("Stop ends the reply, keeps what was shown, and aborts the request", async () => {
     const s = controllableStream();
     render(<App />);

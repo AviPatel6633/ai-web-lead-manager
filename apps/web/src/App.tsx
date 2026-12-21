@@ -99,6 +99,7 @@ export function App() {
     try {
       const { conversationId: id, reply } = await streamChat(conversationId, text, {
         onDelta: (piece) => setStreaming((shown) => (shown ?? "") + piece),
+        onReplace: (safe) => setStreaming(safe),
         signal: stop.signal,
       });
       selectChat(id);

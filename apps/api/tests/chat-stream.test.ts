@@ -30,7 +30,7 @@ afterAll(async () => {
   await db.drop();
 });
 beforeEach(async () => {
-  await pool.query("truncate conversations, messages, llm_calls restart identity cascade");
+  await pool.query("truncate conversations, messages, llm_calls, safety_events restart identity cascade");
 });
 
 const sse = (event: string, data: unknown) => `event: ${event}\ndata: ${JSON.stringify(data)}\n\n`;
@@ -86,6 +86,21 @@ describe("POST /api/chat/stream", () => {
     ]);
     const calls = await pool.query("select provider, model, time_to_first_token_ms from llm_calls");
     expect(calls.rows).toEqual([{ provider: "openai", model: "gpt-5-mini", time_to_first_token_ms: 300 }]);
+  });
+
+  it("forwards a replaced reply and saves the safe text and its safety flags", async () => {
+    const safe = "I'll leave the exact price to our team.";
+    const full = sse("start", START) + sse("delta", { text: "Only $5!" }) + sse("replace", { text: safe }) +
+      sse("done", { reply: safe, usage: [USAGE], summary: null, safety: [{ kind: "invented_price", detail: { prices: ["$5"] } }, { kind: "made_up" }] });
+    const fetchFn = (async () => streamed([full])) as typeof fetch;
+    const res = await request(createApp({ config, db: pool, fetch: fetchFn })).post("/api/chat/stream").send({ message: "Price?" });
+    const events = parse(res.text);
+    expect(events.map((e) => e[0])).toEqual(["meta", "delta", "replace", "done"]);
+    expect(events[2][1]).toEqual({ text: safe });
+    const msgs = await pool.query("select content from messages where role = 'assistant'");
+    expect(msgs.rows).toEqual([{ content: safe }]);
+    const flags = await pool.query("select kind, detail, website_id from safety_events");
+    expect(flags.rows).toEqual([{ kind: "invented_price", detail: { prices: ["$5"] }, website_id: null }]);
   });
 
   it("turns an AI service HTTP error into an error event, keeping the visitor message", async () => {
