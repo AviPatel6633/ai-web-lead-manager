@@ -1,10 +1,26 @@
-# First deploy (Roadmap 4.15): everything on one small server, HTTPS by Caddy.
-# From this folder:  cp .env.example .env  (fill it in), then
+# Production on one server (4.15, hardened in 11.1). From this folder:
+#   cp .env.example .env    (fill it in; chmod 600 .env)
 #   docker compose up -d --build
+# Nightly backups (11.6):  docker compose --profile backup up -d
+x-logging: &logging
+  # Keep container logs from filling the disk: 5 files of 20 MB per service.
+  driver: json-file
+  options:
+    max-size: "20m"
+    max-file: "5"
+
+x-hardened: &hardened
+  restart: unless-stopped
+  logging: *logging
+  # The app containers run as a non-root user and need no Linux capabilities.
+  cap_drop: [ALL]
+  security_opt: ["no-new-privileges:true"]
+
 services:
   postgres:
     image: pgvector/pgvector:pg18
     restart: unless-stopped
+    logging: *logging
     environment:
       POSTGRES_USER: leadmanager
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in deploy/.env}
@@ -21,13 +37,20 @@ services:
   redis:
     image: redis:8
     restart: unless-stopped
+    logging: *logging
     command: ["redis-server", "--appendonly", "yes"]
     volumes:
       - redisdata:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
 
   ai:
+    <<: *hardened
     build: ../services/ai
-    restart: unless-stopped
+    image: lead-ai:${RELEASE:-latest}
     environment:
       LLM_API_KEY: ${LLM_API_KEY:?set LLM_API_KEY in deploy/.env}
       LLM_PROVIDERS: ${LLM_PROVIDERS:-anthropic}
@@ -35,21 +58,36 @@ services:
       EMBEDDING_PROVIDER: ${EMBEDDING_PROVIDER:-fake}
       VOYAGE_API_KEY: ${VOYAGE_API_KEY:-}
       RERANK_PROVIDER: ${RERANK_PROVIDER:-lexical}
+      KNOWLEDGE_MODE: ${KNOWLEDGE_MODE:-always}
+      MODERATION: ${MODERATION:-heuristic}
+      PROMPT_CACHE: ${PROMPT_CACHE:-true}
       API_INTERNAL_URL: http://api:4000
       INTERNAL_TOKEN: ${INTERNAL_TOKEN}
+      OTEL_EXPORTER_OTLP_ENDPOINT: ${OTEL_EXPORTER_OTLP_ENDPOINT:-}
+      OTEL_SERVICE_NAME: lead-ai
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8000/health')"]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+      start_period: 10s
+    deploy:
+      resources:
+        limits: { memory: 768m }
 
   api:
+    <<: *hardened
     build:
       context: ..
       dockerfile: apps/api/Dockerfile
-    restart: unless-stopped
+    image: lead-api:${RELEASE:-latest}
     depends_on:
       postgres:
         condition: service_healthy
       ai:
-        condition: service_started
+        condition: service_healthy
       redis:
-        condition: service_started
+        condition: service_healthy
     volumes:
       - uploads:/data/uploads
     environment: &api_env
@@ -59,32 +97,67 @@ services:
       CONVERSATION_IDLE_MINUTES: ${CONVERSATION_IDLE_MINUTES:-10}
       REDIS_URL: redis://redis:6379
       INTERNAL_TOKEN: ${INTERNAL_TOKEN:?set INTERNAL_TOKEN in deploy/.env}
+      KNOWLEDGE_MODE: ${KNOWLEDGE_MODE:-always}
       UPLOAD_DIR: /data/uploads
       DEV_CHAT: "false"
       TRUST_PROXY: "true"
       # Phase 7: invite links point at the dashboard; the session cookie is HTTPS-only.
       APP_URL: https://${DOMAIN}
       COOKIE_SECURE: "true"
+      # Phase 9: email for approved drafts, HubSpot, and the key that encrypts CRM tokens.
+      EMAIL_PROVIDER: ${EMAIL_PROVIDER:-log}
+      EMAIL_FROM: ${EMAIL_FROM:-}
+      RESEND_API_KEY: ${RESEND_API_KEY:-}
+      HUBSPOT_CLIENT_ID: ${HUBSPOT_CLIENT_ID:-}
+      HUBSPOT_CLIENT_SECRET: ${HUBSPOT_CLIENT_SECRET:-}
+      HUBSPOT_REDIRECT_URI: ${HUBSPOT_REDIRECT_URI:-}
+      INTEGRATIONS_KEY: ${INTEGRATIONS_KEY:-}
+      # Phase 10 and 11: alerts and data retention.
+      ALERT_EMAIL: ${ALERT_EMAIL:-}
+      DAILY_SPEND_ALERT_USD: ${DAILY_SPEND_ALERT_USD:-5}
+      OTEL_EXPORTER_OTLP_ENDPOINT: ${OTEL_EXPORTER_OTLP_ENDPOINT:-}
+      OTEL_SERVICE_NAME: lead-api
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://localhost:4000/api/health').then(r => process.exit(r.ok ? 0 : 1), () => process.exit(1))"]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+      start_period: 20s
+    deploy:
+      resources:
+        limits: { memory: 512m }
 
   worker:
+    <<: *hardened
+    # Same image as api (cached, so the second build is instant), another command.
     build:
       context: ..
       dockerfile: apps/api/Dockerfile
-    restart: unless-stopped
+    image: lead-api:${RELEASE:-latest}
     command: ["node", "dist/worker-main.js"]
     volumes:
       - uploads:/data/uploads
     depends_on:
       api:
-        condition: service_started
-    environment: *api_env
+        condition: service_healthy
+    environment:
+      <<: *api_env
+      OTEL_SERVICE_NAME: lead-worker
+    deploy:
+      resources:
+        limits: { memory: 512m }
 
   web:
     build:
       context: ..
       dockerfile: apps/web/Dockerfile
+    image: lead-web:${RELEASE:-latest}
     restart: unless-stopped
-    depends_on: [api]
+    logging: *logging
+    security_opt: ["no-new-privileges:true"]
+    depends_on:
+      api:
+        condition: service_healthy
     ports:
       - "80:80"
       - "443:443"
