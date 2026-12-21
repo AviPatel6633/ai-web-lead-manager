@@ -190,7 +190,7 @@ def test_tool_mode_searches_only_when_the_model_asks(monkeypatch):
     data = post(RecordingLLM(decide={"search": True, "query": "cleaning price"}), body).json()
     assert searched == [("site-1", "cleaning price")]
     assert data["citations"] == ["11"]
-    assert [u["prompt_version"] for u in data["usage"]] == ["search_decision@v1", "chat@v1"]
+    assert [u["prompt_version"] for u in data["usage"]] == ["search_decision@v1", "chat@v2"]
 
     searched.clear()
     post(RecordingLLM(decide={"search": False, "query": None}), {**body, "messages": [{"role": "user", "content": "Hi!"}]})

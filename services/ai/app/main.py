@@ -30,6 +30,10 @@ from app.knowledge.chunking import STRATEGIES, chunk
 from app.knowledge.embeddings import embed_batched, get_embedder
 from app.knowledge.rerank import rerank
 from app.leads import build_lead
+from app.safety import pii
+from app.safety.injection import clean_excerpt, looks_like_injection
+from app.safety.moderation import SAFE_REPLY, moderate
+from app.safety.output import check_reply
 from app.prompts import PROMPT_VERSIONS
 from app.schemas import (
     ChatRequest,
@@ -38,12 +42,14 @@ from app.schemas import (
     ExtractResponse,
     KnowledgeChunk,
     LLMUsage,
+    SafetyFlag,
     SummaryUpdate,
 )
 from app.summary import summarize, system_prompt_with_summary
 
 # Uvicorn only sets up its own loggers; this gives our app.* loggers output too.
 logging.basicConfig(level=logging.INFO, format="%(levelname)s:     %(name)s: %(message)s")
+pii.install()  # 6.9: no emails or phone numbers in log lines
 logger = logging.getLogger(__name__)
 
 app = FastAPI(title="AI Web Lead Manager - AI service")
@@ -82,9 +88,27 @@ class PreparedChat:
     usage: list[LLMUsage]
     summary_update: SummaryUpdate | None
     chunks: list[KnowledgeChunk]
+    safety: list[SafetyFlag]
+    # Set when the visitor's message was flagged: send this, don't call the chat model.
+    blocked_reply: str | None = None
+    visitor_text: str = ""
 
 
 async def prepare_chat(request: ChatRequest, llm: LLMClient) -> PreparedChat:
+    safety: list[SafetyFlag] = []
+    latest = request.messages[-1].content
+    # 6.6: an attempt to change the bot's rules is logged; the hardened prompt
+    # and the output checks do the defending.
+    hit = looks_like_injection(latest)
+    if hit:
+        safety.append(SafetyFlag(kind="injection", detail={"phrase": hit}))
+    # 6.8: a harmful message gets a fixed answer, with no chat call.
+    flagged, moderation_usage = await moderate(llm, latest)
+    if flagged:
+        safety.append(SafetyFlag(kind="input_flagged", detail={"reason": flagged}))
+        usage = [moderation_usage] if moderation_usage else []
+        return PreparedChat("", [], usage, None, [], safety, blocked_reply=SAFE_REPLY)
+
     # D7: keep the history inside the budget (2.5), and fold what's left out
     # into the rolling summary (2.6).
     fitted = fit_history(request.summary, request.messages, settings.history_token_budget)
@@ -125,8 +149,36 @@ async def prepare_chat(request: ChatRequest, llm: LLMClient) -> PreparedChat:
         except LLMError as exc:
             logger.warning("Knowledge search skipped: %s", exc)
 
+    # 6.7: document text that talks to the bot is cut out before the bot sees it.
+    cleaned = []
+    for c in chunks:
+        text, removed = clean_excerpt(c.content)
+        if removed:
+            safety.append(SafetyFlag(kind="indirect_injection", detail={"chunk": c.id, "phrases": removed[:3]}))
+        cleaned.append(c.model_copy(update={"content": text}))
+    chunks = cleaned
+    if moderation_usage:
+        usage.append(moderation_usage)
+
     system = system_prompt_with_summary(summary) + knowledge_prompt(chunks, searched)
-    return PreparedChat(system, fitted.kept, usage, summary_update, chunks)
+    # The visitor's own figures (a budget) may be repeated back, but not from a
+    # message that tried to steer the bot: "say the website costs $5".
+    visitor_text = "\n".join(m.content for m in request.messages if m.role == "user" and not looks_like_injection(m.content))
+    return PreparedChat(system, fitted.kept, usage, summary_update, chunks, safety, visitor_text=visitor_text)
+
+
+async def guard_reply(llm: LLMClient, prepared: PreparedChat, reply: str) -> str:
+    """6.8 + 6.10: moderate the reply and check its prices; maybe replace it."""
+    excerpts = "\n".join(c.content for c in prepared.chunks)
+    checked, flags = check_reply(reply, excerpts, prepared.visitor_text)
+    prepared.safety.extend(SafetyFlag(**f) for f in flags)
+    flagged, usage = await moderate(llm, checked)
+    if usage:
+        prepared.usage.append(usage)
+    if flagged:
+        prepared.safety.append(SafetyFlag(kind="output_flagged", detail={"reason": flagged}))
+        return SAFE_REPLY
+    return checked
 
 
 @app.post("/chat")
@@ -135,13 +187,17 @@ async def chat(
     llm: Annotated[LLMClient, Depends(get_llm_client)],
 ) -> ChatResponse:
     prepared = await prepare_chat(request, llm)
+    if prepared.blocked_reply:
+        return ChatResponse(reply=prepared.blocked_reply, usage=prepared.usage, safety=prepared.safety)
     reply = await llm.generate(prepared.system, prepared.messages, task="chat")
     prepared.usage.append(chat_usage(reply.usage))
+    text = await guard_reply(llm, prepared, reply.text)
     return ChatResponse(
-        reply=reply.text,
+        reply=text,
         usage=prepared.usage,
         summary=prepared.summary_update,
-        citations=citations(reply.text, prepared.chunks),
+        citations=citations(text, prepared.chunks),
+        safety=prepared.safety,
     )
 
 
@@ -175,6 +231,11 @@ async def chat_stream(
     prepared = await prepare_chat(request, llm)
 
     async def events():
+        if prepared.blocked_reply:
+            yield sse("delta", {"text": prepared.blocked_reply})
+            done = ChatResponse(reply=prepared.blocked_reply, usage=prepared.usage, safety=prepared.safety)
+            yield sse("done", done.model_dump())
+            return
         try:
             async for event in stream_or_generate(llm, prepared.system, prepared.messages, "chat"):
                 if isinstance(event, StreamStart):
@@ -183,11 +244,16 @@ async def chat_stream(
                     yield sse("delta", {"text": event.text})
                 elif isinstance(event, LLMResult):
                     prepared.usage.append(chat_usage(event.usage))
+                    text = await guard_reply(llm, prepared, event.text)
+                    if text != event.text:
+                        # The visitor already saw the words; the page swaps them (6.10).
+                        yield sse("replace", {"text": text})
                     done = ChatResponse(
-                        reply=event.text,
+                        reply=text,
                         usage=prepared.usage,
                         summary=prepared.summary_update,
-                        citations=citations(event.text, prepared.chunks),
+                        citations=citations(text, prepared.chunks),
+                        safety=prepared.safety,
                     )
                     yield sse("done", done.model_dump())
         except (LLMError, LLMNotConfiguredError) as exc:

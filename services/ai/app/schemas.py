@@ -69,6 +69,13 @@ class SummaryUpdate(BaseModel):
     covers: int = Field(ge=1)
 
 
+class SafetyFlag(BaseModel):
+    """A guardrail hit (6.6-6.10); apps/api saves it in safety_events."""
+
+    kind: Literal["input_flagged", "output_flagged", "injection", "indirect_injection", "invented_price", "off_topic"]
+    detail: dict = Field(default_factory=dict)
+
+
 class ChatResponse(BaseModel):
     reply: str
     # Every LLM call this request made, so apps/api can save their cost (D5).
@@ -76,6 +83,8 @@ class ChatResponse(BaseModel):
     summary: SummaryUpdate | None = None
     # Knowledge chunks the reply cites with [n] markers (5.9), by chunk id.
     citations: list[str] = Field(default_factory=list)
+    # Guardrail hits for this turn (Phase 6).
+    safety: list[SafetyFlag] = Field(default_factory=list)
 
 
 # --- Leads (Phase 4) ---

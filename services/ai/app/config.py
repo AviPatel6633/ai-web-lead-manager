@@ -56,6 +56,8 @@ class Settings(BaseSettings):
     # Where services/ai calls apps/api back to search in "tool" mode, and the
     # shared secret it sends (same value as INTERNAL_TOKEN in apps/api/.env).
     api_internal_url: str = "http://localhost:4000"
+    # Phase 6 guardrails: off | heuristic (free patterns) | llm (one small call)
+    moderation: str = "heuristic"
     internal_token: str = ""
 
     def provider_order(self) -> list[str]:
