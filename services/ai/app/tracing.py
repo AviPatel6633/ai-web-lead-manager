@@ -107,6 +107,13 @@ class TracedLLM:
             span.set_attributes(usage_attributes(result.usage))
             return result
 
+    async def generate_with_tools(self, system, messages, tools, task, max_tokens=None):
+        with tracer.start_as_current_span(f"llm {task}", attributes={"gen_ai.operation.name": task}) as span:
+            result = await self.inner.generate_with_tools(system, messages, tools=tools, task=task, max_tokens=max_tokens)
+            span.set_attributes(usage_attributes(result.usage))
+            span.set_attribute("llm.tool_calls", len(result.tool_calls))
+            return result
+
     async def stream(
         self, system: str, messages: list[ChatMessage], task: str, max_tokens: int | None = None
     ) -> AsyncIterator[StreamStart | TextDelta | LLMResult]:

@@ -153,6 +153,41 @@ class OpenAICompatClient:
             raise LLMError(f"{self.provider} returned invalid JSON: {exc}") from exc
         return StructuredResult(data=data, usage=usage)
 
+    async def generate_with_tools(self, system: str, messages: list, tools: list[dict], task: str, max_tokens: int | None = None):
+        """One agent step (9.1) with OpenAI-style function calling."""
+        from app.agent.messages import ToolCall, ToolTurn, to_openai
+
+        model = model_for_task(task, self.provider)
+        start = time.perf_counter()
+        functions = [
+            {"type": "function", "function": {"name": t["name"], "description": t.get("description", ""), "parameters": t["input_schema"]}}
+            for t in tools
+        ]
+        try:
+            response = await self._client.chat.completions.create(
+                model=model, messages=to_openai(system, messages), tools=functions, **self._limit(max_tokens)
+            )
+        except openai.APIError as exc:
+            raise openai_error(self.provider, exc) from exc
+        usage = make_usage(
+            provider=self.provider,
+            task=task,
+            model=model,
+            input_tokens=response.usage.prompt_tokens if response.usage else 0,
+            output_tokens=response.usage.completion_tokens if response.usage else 0,
+            started=start,
+        )
+        message = response.choices[0].message if response.choices else None
+        calls = []
+        for c in (message.tool_calls or []) if message else []:
+            try:
+                args = json.loads(c.function.arguments or "{}")
+            except json.JSONDecodeError:
+                args = {"_invalid_json": c.function.arguments}  # the loop reports it back to the model (9.2)
+            calls.append(ToolCall(c.id, c.function.name, args))
+        finish = response.choices[0].finish_reason if response.choices else ""
+        return ToolTurn(text=(message.content or "") if message else "", tool_calls=calls, usage=usage, stop_reason=finish or "")
+
     async def stream(
         self, system: str, messages: list[ChatMessage], task: str, max_tokens: int | None = None
     ) -> AsyncIterator[StreamEvent]:

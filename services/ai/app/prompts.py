@@ -141,6 +141,7 @@ PROMPT_VERSIONS = {
     "judge": "judge@v1",
     "search_decision": "search_decision@v1",
     "attachment": "attachment@v1",
+    "agent": "agent@v1",
 }
 
 # --- Visitor attachments (step 6.11) ---

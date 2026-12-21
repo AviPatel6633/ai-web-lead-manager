@@ -1,7 +1,7 @@
 import json
 import logging
 from dataclasses import asdict, dataclass
-from typing import Annotated
+from typing import Annotated, Literal
 
 from fastapi import Depends, FastAPI, Request
 from fastapi.responses import JSONResponse, StreamingResponse
@@ -29,6 +29,8 @@ from app.knowledge.answer import citations, decide_search, knowledge_prompt, sea
 from app.knowledge.chunking import STRATEGIES, chunk
 from app.knowledge.embeddings import embed_batched, get_embedder
 from app.knowledge.rerank import rerank
+from app.agent.loop import run_agent
+from app.agent.tools import HttpBackend
 from app.attachments import AttachmentError, read_attachment
 from app.leads import build_lead
 from app import tracing
@@ -401,3 +403,32 @@ async def read_visitor_attachment(
         return await read_attachment(llm, body)
     except AttachmentError as exc:
         return JSONResponse(status_code=422, content={"detail": str(exc)})
+
+
+class AgentRunRequest(BaseModel):
+    request: str = Field(min_length=1, max_length=2000)
+    # The organization whose leads the tools may see, and the run's id in apps/api.
+    org_id: str = Field(pattern=r"^[0-9a-f-]{36}$")
+    run_id: str | None = Field(default=None, pattern=r"^[0-9a-f-]{36}$")
+    engine: Literal["loop", "graph"] = "loop"
+
+
+@app.post("/agent/run")
+async def agent_run(body: AgentRunRequest, llm: Annotated[LLMClient, Depends(get_llm_client)]) -> dict:
+    """9.1-9.4: the team's assistant. Tools call back into apps/api for this
+    organization; drafts wait there for approval."""
+    backend = HttpBackend(body.org_id, body.run_id)
+    if body.engine == "graph":
+        try:
+            from app.agent.graph import run_graph
+        except ImportError:
+            return JSONResponse(status_code=501, content={"detail": "The graph engine needs langgraph (pip install langgraph)"})
+        result = await run_graph(llm, backend, body.request)
+    else:
+        result = await run_agent(llm, backend, body.request)
+    return {
+        "answer": result.answer,
+        "steps": result.steps,
+        "stopped": result.stopped,
+        "usage": [u.model_dump() for u in result.usage],
+    }

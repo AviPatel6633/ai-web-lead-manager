@@ -98,6 +98,20 @@ class FallbackClient:
             return result
         raise last or LLMError("no provider available")
 
+    async def generate_with_tools(self, system, messages, tools, task, max_tokens=None):
+        last: Exception | None = None
+        for client, breaker in self._candidates():
+            try:
+                result = await client.generate_with_tools(system, messages, tools=tools, task=task, max_tokens=max_tokens)
+            except LLMError as exc:
+                breaker.failure()
+                logger.warning("Provider %s failed for task %s: %s", breaker.name, task, exc)
+                last = exc
+                continue
+            breaker.success()
+            return result
+        raise last or LLMError("no provider available")
+
     async def generate_structured(
         self,
         system: str,

@@ -354,6 +354,31 @@ class ClaudeClient:
                 return StructuredResult(data=dict(block.input), usage=usage)
         raise LLMError(f"Claude did not fill the {tool['name']} tool (stop_reason={response.stop_reason})")
 
+    async def generate_with_tools(self, system: str, messages: list, tools: list[dict], task: str, max_tokens: int | None = None):
+        """One agent step (9.1): the model may answer, or ask for any of `tools`."""
+        from app.agent.messages import ToolCall, ToolTurn, to_claude
+
+        model = model_for_task(task, self.provider)
+        request = self._request(system, [], model, max_tokens)
+        request["messages"] = to_claude(messages)
+        request["tools"] = tools
+        start = time.perf_counter()
+        try:
+            response = await self._create_with_retries(task=task, **request)
+        except anthropic.APIError as exc:
+            raise claude_error(exc) from exc
+        usage = make_usage(
+            provider=self.provider,
+            task=task,
+            model=model,
+            input_tokens=response.usage.input_tokens,
+            output_tokens=response.usage.output_tokens,
+            started=start,
+        )
+        text = "".join(b.text for b in response.content if b.type == "text")
+        calls = [ToolCall(b.id, b.name, dict(b.input)) for b in response.content if b.type == "tool_use"]
+        return ToolTurn(text=text, tool_calls=calls, usage=usage, stop_reason=response.stop_reason or "")
+
     async def stream(
         self, system: str, messages: list[ChatMessage], task: str, max_tokens: int | None = None
     ) -> AsyncIterator[StreamEvent]:
