@@ -54,7 +54,7 @@ services:
   # http://localhost:16686. Start it with `docker compose --profile tracing up -d`,
   # then set OTEL_EXPORTER_OTLP_ENDPOINT=http://localhost:4318 in both .env files.
   jaeger:
-    image: jaegertracing/jaeger:2.11.0
+    image: jaegertracing/jaeger:2.23.0
     profiles: ["tracing"]
     ports:
       - "127.0.0.1:16686:16686"
