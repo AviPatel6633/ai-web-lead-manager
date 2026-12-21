@@ -12,7 +12,8 @@ import { hasKnowledge } from "../knowledge/repository.js";
 import { hybridSearch } from "../knowledge/search.js";
 import { DEFAULT_ORG_ID } from "../orgs/constants.js";
 import { featureOn } from "../orgs/features.js";
-import { businessProfile, getOrg, limitReached } from "../orgs/repository.js";
+import { businessProfile, getOrg, limitReached, type OrgRow } from "../orgs/repository.js";
+import { assignVariant } from "../analytics/abtest.js";
 import type { Website } from "../websites/repository.js";
 import {
   conversationExists,
@@ -153,6 +154,8 @@ interface Turn {
   // 7.5: the business profile the bot answers with.
   business: ReturnType<typeof businessProfile>;
   knowledgeOn: boolean;
+  // 8.7: the chat prompt version this conversation uses (an A/B test may pick it).
+  promptVersion: string | null;
 }
 
 type TurnResult = Turn | { status: number; body: object };
@@ -182,6 +185,7 @@ async function beginTurn(
     } else if (!(await conversationExists(db, conversationId, websiteId))) {
       return { status: 404, body: { detail: "Conversation not found" } };
     }
+    const promptVersion = await experimentPrompt(db, org, conversationId, input.conversationId === null);
     await saveVisitorMessage(db, conversationId, input.message);
     const saved = await loadHistory(db, conversationId);
     const turn: Turn = {
@@ -195,6 +199,7 @@ async function beginTurn(
       orgId: org.id,
       business: businessProfile(org, website),
       knowledgeOn: featureOn(org.features, "knowledge"),
+      promptVersion,
     };
     await addKnowledge(deps, turn, input.message);
     return turn;
@@ -202,6 +207,29 @@ async function beginTurn(
     console.error("Database error before calling the AI service:", err);
     return { status: 503, body: withId({ detail: "Database unavailable" }, conversationId) };
   }
+}
+
+// 8.7: a new conversation joins the organization's running A/B test (if the
+// feature is on), with a variant that stays the same for every later turn.
+async function experimentPrompt(db: Pool, org: OrgRow, conversationId: string, isNew: boolean): Promise<string | null> {
+  if (isNew) {
+    if (!featureOn(org.features, "abTests")) return null;
+    const exp = await db.query<{ id: string; variant_a: string; variant_b: string; split: string }>(
+      "select id, variant_a, variant_b, split from experiments where org_id = $1 and status = 'running'",
+      [org.id],
+    );
+    const e = exp.rows[0];
+    if (!e) return null;
+    const variant = assignVariant(conversationId, Number(e.split));
+    await db.query("update conversations set experiment_id = $2, variant = $3 where id = $1", [conversationId, e.id, variant]);
+    return variant === "B" ? e.variant_b : e.variant_a;
+  }
+  const r = await db.query<{ version: string | null }>(
+    `select case c.variant when 'B' then e.variant_b when 'A' then e.variant_a end as version
+     from conversations c join experiments e on e.id = c.experiment_id where c.id = $1`,
+    [conversationId],
+  );
+  return r.rows[0]?.version ?? null;
 }
 
 // Phase 5: find the business's documents for this message. A failed search never
@@ -228,6 +256,7 @@ function aiRequestBody(turn: Turn): string {
     context: turn.context,
     search_scope: turn.searchScope,
     business: turn.business,
+    prompt_version: turn.promptVersion,
   });
 }
 

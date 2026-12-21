@@ -25,3 +25,6 @@ coverage/
 # Uploaded knowledge-base files (apps/api, Phase 5)
 uploads/
 dump.rdb
+
+# Eval cases exported from real conversations (8.6): visitor data, never committed
+services/ai/evals/golden/feedback*.jsonl

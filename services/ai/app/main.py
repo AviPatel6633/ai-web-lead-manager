@@ -35,7 +35,7 @@ from app.safety import pii
 from app.safety.injection import clean_excerpt, looks_like_injection
 from app.safety.moderation import SAFE_REPLY, moderate
 from app.safety.output import check_reply
-from app.prompts import PROMPT_VERSIONS, business_section
+from app.prompts import CHAT_PROMPTS, PROMPT_VERSIONS, business_section
 from app.schemas import (
     AttachmentRequest,
     AttachmentResponse,
@@ -97,6 +97,8 @@ class PreparedChat:
     visitor_text: str = ""
     # 7.5: the organization's product list; its prices may be quoted.
     business_text: str = ""
+    # 8.7: the chat prompt version used, recorded on the chat call.
+    prompt_version: str = PROMPT_VERSIONS["chat"]
 
 
 async def prepare_chat(request: ChatRequest, llm: LLMClient) -> PreparedChat:
@@ -165,13 +167,23 @@ async def prepare_chat(request: ChatRequest, llm: LLMClient) -> PreparedChat:
     if moderation_usage:
         usage.append(moderation_usage)
 
-    system = system_prompt_with_summary(summary, business_section(request.business)) + knowledge_prompt(chunks, searched)
+    version = request.prompt_version if request.prompt_version in CHAT_PROMPTS else PROMPT_VERSIONS["chat"]
+    system = system_prompt_with_summary(summary, business_section(request.business), CHAT_PROMPTS[version])
+    system += knowledge_prompt(chunks, searched)
     # The visitor's own figures (a budget) may be repeated back, but not from a
     # message that tried to steer the bot: "say the website costs $5".
     visitor_text = "\n".join(m.content for m in request.messages if m.role == "user" and not looks_like_injection(m.content))
     business_text = request.business.products if request.business else ""
     return PreparedChat(
-        system, fitted.kept, usage, summary_update, chunks, safety, visitor_text=visitor_text, business_text=business_text
+        system,
+        fitted.kept,
+        usage,
+        summary_update,
+        chunks,
+        safety,
+        visitor_text=visitor_text,
+        business_text=business_text,
+        prompt_version=version,
     )
 
 
@@ -198,7 +210,7 @@ async def chat(
     if prepared.blocked_reply:
         return ChatResponse(reply=prepared.blocked_reply, usage=prepared.usage, safety=prepared.safety)
     reply = await llm.generate(prepared.system, prepared.messages, task="chat")
-    prepared.usage.append(chat_usage(reply.usage))
+    prepared.usage.append(chat_usage(reply.usage, prepared.prompt_version))
     text = await guard_reply(llm, prepared, reply.text)
     return ChatResponse(
         reply=text,
@@ -209,8 +221,8 @@ async def chat(
     )
 
 
-def chat_usage(usage: LLMUsage) -> LLMUsage:
-    return usage.model_copy(update={"prompt_version": PROMPT_VERSIONS["chat"]})
+def chat_usage(usage: LLMUsage, version: str = PROMPT_VERSIONS["chat"]) -> LLMUsage:
+    return usage.model_copy(update={"prompt_version": version})
 
 
 def sse(event: str, data: dict) -> str:
@@ -251,7 +263,7 @@ async def chat_stream(
                 elif isinstance(event, TextDelta):
                     yield sse("delta", {"text": event.text})
                 elif isinstance(event, LLMResult):
-                    prepared.usage.append(chat_usage(event.usage))
+                    prepared.usage.append(chat_usage(event.usage, prepared.prompt_version))
                     text = await guard_reply(llm, prepared, event.text)
                     if text != event.text:
                         # The visitor already saw the words; the page swaps them (6.10).

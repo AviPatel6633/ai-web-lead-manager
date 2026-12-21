@@ -5,6 +5,7 @@
     python -m evals.run_extraction --providers anthropic,openai,ollama
     python -m evals.run_extraction --model extraction=claude-sonnet-5-5   # try another model (4.12)
     python -m evals.run_extraction --check                  # exit 1 below evals/thresholds.json (CI, 4.10)
+    python -m evals.run_extraction --cases evals/golden/feedback.jsonl   # cases from team feedback (8.6)
 
 Needs real API keys; costs a few cents per provider on Haiku. Results are also
 written to evals/results/ (git-ignored) for the judge (4.9) and later comparison.
@@ -101,6 +102,7 @@ def main() -> None:
     parser.add_argument("--providers", default=",".join(settings.provider_order()))
     parser.add_argument("--model", action="append", default=[], help="task=model, e.g. extraction=claude-sonnet-5-5")
     parser.add_argument("--check", action="store_true")
+    parser.add_argument("--cases", type=Path, default=GOLDEN, help="a JSONL file of cases (default: the golden set)")
     args = parser.parse_args()
 
     for override in args.model:
@@ -109,7 +111,7 @@ def main() -> None:
             task_map, _ = settings.models_for(provider.strip())
             task_map[task] = model
 
-    cases = load_cases()
+    cases = load_cases(args.cases)
     print(f"Golden set: {len(cases)} chats · prompts: {PROMPT_VERSIONS['extraction']}, {PROMPT_VERSIONS['lead_summary']}\n")
     thresholds = json.loads(THRESHOLDS.read_text())
     RESULTS.mkdir(exist_ok=True)

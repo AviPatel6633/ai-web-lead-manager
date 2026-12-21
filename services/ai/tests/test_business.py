@@ -65,3 +65,25 @@ def test_an_empty_profile_adds_nothing():
     llm = SpyLLM("Hi!")
     chat(llm, None)
     assert "About the business" not in llm.system
+
+
+def test_an_ab_variant_uses_its_own_prompt_and_is_recorded():
+    llm = SpyLLM("Hi!")
+    app.dependency_overrides[get_llm_client] = lambda: llm
+    try:
+        body = {"messages": [{"role": "user", "content": "Hi"}], "prompt_version": "chat@v3-contact-first"}
+        data = TestClient(app).post("/chat", json=body).json()
+        unknown = {"messages": [{"role": "user", "content": "Hi"}], "prompt_version": "chat@v99"}
+        fallback = TestClient(app).post("/chat", json=unknown).json()
+    finally:
+        app.dependency_overrides.clear()
+    assert data["usage"][-1]["prompt_version"] == "chat@v3-contact-first"
+    assert fallback["usage"][-1]["prompt_version"] == "chat@v3"
+
+
+def test_the_contact_first_variant_differs_only_in_one_rule():
+    from app.prompts import CHAT_PROMPTS
+
+    a, b = CHAT_PROMPTS["chat@v3"], CHAT_PROMPTS["chat@v3-contact-first"]
+    assert a != b and "Security rules" in b
+    assert "ask for their name and the best way to reach them" in b

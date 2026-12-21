@@ -1,10 +1,11 @@
 // The customer dashboard's API (7.9): /api/app/*. Every route needs a signed-in
 // member of an organization, and every query runs through withTenant, so
 // row-level security keeps it inside that organization (7.3).
-import express, { Router, type NextFunction, type Request, type Response } from "express";
+import express, { Router, type Request, type Response } from "express";
 import type { Config } from "../config.js";
 import type { Pool, PoolClient } from "../db/pool.js";
-import { withTenant } from "../db/tenant.js";
+import { tenant } from "./tenantRoute.js";
+import { addLeadRoutes } from "./dashboardLeads.js";
 import type { JobQueue } from "../jobs/jobQueue.js";
 import { saveDocumentUpload } from "../knowledge/routes.js";
 import { csrfGuard, requireRole, requireUser, signedIn } from "../auth/middleware.js";
@@ -22,22 +23,6 @@ export interface DashboardDeps {
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const ROLES: Role[] = ["owner", "admin", "member", "viewer"];
-
-// Wraps a handler: runs it inside the caller's organization, and turns a
-// database failure into a 503 instead of a crash.
-type TenantHandler = (req: Request, res: Response, client: PoolClient, orgId: string) => Promise<void>;
-export function tenant(db: Pool, handler: TenantHandler) {
-  return async (req: Request, res: Response, next: NextFunction) => {
-    const orgId = signedIn(res).org!.id;
-    try {
-      await withTenant(db, orgId, (client) => handler(req, res, client, orgId));
-    } catch (err) {
-      if (res.headersSent) return next(err);
-      console.error("Dashboard request failed:", err);
-      res.status(503).json({ detail: "Database unavailable" });
-    }
-  };
-}
 
 export function dashboardRouter(deps: DashboardDeps): Router {
   const { config, db } = deps;
@@ -221,6 +206,9 @@ export function dashboardRouter(deps: DashboardDeps): Router {
     await client.query("delete from memberships where user_id = $1", [userId]);
     res.status(204).end();
   }));
+
+  // Phase 8: leads, conversations, analytics, feedback, A/B tests.
+  addLeadRoutes(router, db);
 
   // --- Usage this month, per day and per task (7.6) ---
   router.get("/usage", viewer, tenant(db, async (_req, res, client) => {

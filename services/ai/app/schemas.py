@@ -50,6 +50,9 @@ class BusinessProfile(BaseModel):
 
 class ChatRequest(BaseModel):
     business: BusinessProfile | None = None
+    # 8.7: the chat prompt version for this conversation (an A/B test's variant).
+    # Unknown or missing = the current default.
+    prompt_version: str | None = Field(default=None, max_length=60)
     # Knowledge base (5.9): chunks apps/api already found for this turn ("always" mode).
     context: list[KnowledgeChunk] = Field(default_factory=list, max_length=20)
     # "tool" mode (5.11): the model may search; apps/api's search callback is scoped by this.
