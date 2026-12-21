@@ -81,6 +81,17 @@ I CODE steps are written by Claude. Practice packs, per-phase rebuilds, bug hunt
 | 6.10 Output checks | Done | invented prices and prompt leaks replaced; `replace` stream event |
 | 6.11 Attachments (image or PDF) | Done | /attachments, attach button in the widget |
 | 6.12 Phase 6 demo | Skipped (owner records demos) | |
+| 7.0 Design doc | Done | docs/Phase-7-Design.md |
+| 7.1 Sign-in approach | Done | own email + password, scrypt, server sessions (A1–A6) |
+| 7.2 Organizations, users, tenant id | Done | migration 006, triggers fill org_id |
+| 7.3 Row-level security | Done | lm_tenant role + withTenant; tests prove org A can't read or write org B |
+| 7.4 Tenant-scoped knowledge | Done | search and uploads per organization |
+| 7.5 Per-organization prompt settings | Done | business profile, chat@v3 |
+| 7.6 Usage limits and monthly budget | Done | code "budget" pauses the chat |
+| 7.7 Roles and feature flags | Done | owner/admin/member/viewer; FEATURES in src/orgs/features.ts |
+| 7.8 Super-admin panel | Done | /admin; `npm run create-admin` |
+| 7.9 Customer dashboard shell | Done | /app |
+| 7.10 Phase 7 demo | Skipped (owner records demos) | |
 
 ## Decisions made while building
 
@@ -109,10 +120,15 @@ Defaults picked where the design left a choice; the owner can change any of them
 | B5c | A reply with a price not found in the excerpts or the visitor's own (non-steering) message is replaced with a hand-over to the team | 6.10 |
 | B5d | Moderation is a free word list by default; MODERATION=llm adds a small structured call per message | 6.8 |
 | B5e | Attachments: PNG, JPEG, WebP, GIF or PDF up to 5 MB; text-based PDFs skip the model | 6.11 |
+| B6 | Own sign-in (scrypt, cookie sessions stored hashed, CSRF header) instead of a hosted auth service | 7.1 |
+| B6a | No public sign-up: the super-admin onboards organizations with invite links (copied by hand until email sending exists) | 7.8 |
+| B6b | RLS is enforced for dashboard requests (role lm_tenant); widget, worker and super-admin run as the owner and scope by site key or job | 7.3 |
+| B6c | Pre-Phase-7 data and the internal test chat belong to a fixed Default organization | 7.2 |
+| B6d | Budget and conversation limits are per calendar month (UTC); reaching one pauses the chat with the fallback contact | 7.6 |
 
 ## What's next
 
-Phase 7, step 7.0 (sign-in and organizations).
+Phase 8, step 8.0 (dashboard, analytics and tracing).
 
 ## Questions for the owner
 
