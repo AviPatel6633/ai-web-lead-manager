@@ -43,6 +43,8 @@ class LLMUsage(BaseModel):
     latency_ms: int
     # Streamed calls only (3.6, 10.3): how long until the first token arrived.
     time_to_first_token_ms: int | None = None
+    # Which prompt version made this call (4.6).
+    prompt_version: str | None = None
 
 
 class SummaryUpdate(BaseModel):
@@ -59,3 +61,38 @@ class ChatResponse(BaseModel):
     # Every LLM call this request made, so apps/api can save their cost (D5).
     usage: list[LLMUsage]
     summary: SummaryUpdate | None = None
+
+
+# --- Leads (Phase 4) ---
+
+class ExtractRequest(BaseModel):
+    """POST /leads/extract: one conversation (summary + every message after it)."""
+
+    summary: str = Field(default="", max_length=20_000)
+    messages: list[ChatMessage] = Field(min_length=1, max_length=500)
+
+
+class Lead(BaseModel):
+    """A structured, scored lead (4.1). Missing facts stay None, never invented."""
+
+    name: str | None = None
+    company: str | None = None
+    email: str | None = None
+    phone: str | None = None
+    need: str | None = None
+    budget: str | None = None
+    timeline: str | None = None
+    intent: Literal["high", "medium", "low", "none"] = "none"
+    confidence: float = Field(default=0.0, ge=0, le=1)
+    # Each filled field with the visitor's own words that show it (4.3).
+    source_quotes: dict[str, str] = Field(default_factory=dict)
+    score: int = Field(default=0, ge=0, le=100)
+    score_reasons: list[str] = Field(default_factory=list)
+    summary: str = ""
+    reasoning: str = ""
+    prompt_version: str = ""
+
+
+class ExtractResponse(BaseModel):
+    lead: Lead
+    usage: list[LLMUsage]

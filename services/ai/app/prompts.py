@@ -36,3 +36,110 @@ Summary of the earlier part of this conversation (older messages are not \
 shown; trust these facts and don't ask for them again):
 {summary}
 """
+
+# --- Prompt versions (step 4.6) ---
+# Every prompt has a version id, logged with each LLM call (llm_calls.prompt_version).
+# Change a prompt's text -> bump its version, so evals and A/B results can be
+# compared per version. The eval runner (4.8) prints the versions it tested.
+PROMPT_VERSIONS = {
+    "chat": "chat@v1",
+    "summary": "summary@v1",
+    "extraction": "extraction@v1",
+    "lead_summary": "lead_summary@v1",
+    "judge": "judge@v1",
+}
+
+LEAD_FIELDS = ("name", "company", "email", "phone", "need", "budget", "timeline")
+
+# --- Lead extraction (steps 4.2, 4.3) ---
+EXTRACTION_PROMPT = """\
+You read a chat between a website visitor and a business's assistant. Fill in \
+the save_lead tool with what the VISITOR said about themselves.
+
+Rules:
+- Use only what the visitor said. If a fact was not said, set it to null. \
+Never guess or invent a name, company, email, phone, budget or date.
+- For every field you fill, put the visitor's exact words that show it in \
+quotes.<field>: a short piece copied character for character from one of \
+the visitor's messages. No quote, no value.
+- Copy emails and phone numbers exactly as written.
+- need: one sentence. budget and timeline: short, in the visitor's own terms \
+("about 2 lakh", "before March").
+- intent: "high" = wants to buy or book soon and gave a way to contact them; \
+"medium" = a real need but still exploring; "low" = vague interest; "none" = \
+browsing, off-topic, spam or a test.
+- confidence: 0 to 1, how sure you are that the fields are right.
+"""
+
+_TEXT_OR_NULL = {"type": ["string", "null"]}
+
+LEAD_TOOL = {
+    "name": "save_lead",
+    "description": "Save the lead details the visitor gave in this chat.",
+    "input_schema": {
+        "type": "object",
+        "properties": {
+            "name": {**_TEXT_OR_NULL, "description": "The visitor's name"},
+            "company": {**_TEXT_OR_NULL, "description": "Their business or organization"},
+            "email": _TEXT_OR_NULL,
+            "phone": _TEXT_OR_NULL,
+            "need": {**_TEXT_OR_NULL, "description": "What they need, one sentence"},
+            "budget": _TEXT_OR_NULL,
+            "timeline": _TEXT_OR_NULL,
+            "intent": {"type": "string", "enum": ["high", "medium", "low", "none"]},
+            "confidence": {"type": "number", "minimum": 0, "maximum": 1},
+            "quotes": {
+                "type": "object",
+                "description": "For each filled field, the visitor's exact words that show it",
+                "properties": {f: _TEXT_OR_NULL for f in LEAD_FIELDS},
+            },
+        },
+        "required": [*LEAD_FIELDS, "intent", "confidence", "quotes"],
+    },
+}
+
+# --- Reasoning and the 10-second summary (step 4.5) ---
+LEAD_SUMMARY_PROMPT = """\
+You help a salesperson decide which lead to call first. You get the lead's \
+fields, its rule-based score with the reasons, and the chat. Fill in the \
+write_brief tool:
+- summary: at most two sentences the salesperson can read in 10 seconds: who \
+they are, what they need, and the best next step.
+- reasoning: two or three sentences on why this lead is worth (or not worth) \
+a call now, based only on the chat and the score reasons. Don't change the \
+score and don't invent facts.
+"""
+
+LEAD_SUMMARY_TOOL = {
+    "name": "write_brief",
+    "description": "Write the sales brief for this lead.",
+    "input_schema": {
+        "type": "object",
+        "properties": {"summary": {"type": "string"}, "reasoning": {"type": "string"}},
+        "required": ["summary", "reasoning"],
+    },
+}
+
+# --- LLM-as-judge for summary quality (step 4.9) ---
+JUDGE_PROMPT = """\
+You grade a sales summary of a website chat. Score it from 1 to 5:
+5 = accurate, complete (need, budget, timeline, contact when given), and \
+usable in 10 seconds; 4 = accurate with one small gap; 3 = accurate but misses \
+an important fact or is hard to scan; 2 = contains a fact that is not in the \
+chat, or misses most facts; 1 = wrong or useless.
+Any invented fact caps the score at 2. Judge only against the chat. Fill in \
+the grade tool with the score and one sentence of reason.
+"""
+
+JUDGE_TOOL = {
+    "name": "grade",
+    "description": "Grade the summary.",
+    "input_schema": {
+        "type": "object",
+        "properties": {
+            "score": {"type": "integer", "minimum": 1, "maximum": 5},
+            "reason": {"type": "string"},
+        },
+        "required": ["score", "reason"],
+    },
+}
