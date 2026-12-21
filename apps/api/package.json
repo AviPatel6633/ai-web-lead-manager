@@ -14,7 +14,9 @@
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
     "report": "tsx src/report.ts",
-    "seed:sample": "tsx src/seed-sample.ts"
+    "seed:sample": "tsx src/seed-sample.ts",
+    "worker": "tsx src/worker-main.ts",
+    "worker:prod": "node dist/worker-main.js"
   },
   "dependencies": {
     "express": "^5.3.0",

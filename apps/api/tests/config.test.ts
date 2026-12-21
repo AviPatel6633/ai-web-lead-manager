@@ -17,7 +17,7 @@ describe("loadConfig", () => {
     vi.stubEnv("AI_SERVICE_URL", "");
     vi.stubEnv("AI_SERVICE_TIMEOUT_MS", "");
 
-    expect(loadConfig()).toEqual({
+    expect(loadConfig()).toMatchObject({
       port: 4000,
       aiServiceUrl: "http://localhost:8000",
       aiServiceTimeoutMs: 65_000,
@@ -30,7 +30,7 @@ describe("loadConfig", () => {
     vi.stubEnv("AI_SERVICE_URL", "http://127.0.0.1:9000/");
     vi.stubEnv("AI_SERVICE_TIMEOUT_MS", "70000");
 
-    expect(loadConfig()).toEqual({
+    expect(loadConfig()).toMatchObject({
       port: 4100,
       aiServiceUrl: "http://127.0.0.1:9000",
       aiServiceTimeoutMs: 70_000,

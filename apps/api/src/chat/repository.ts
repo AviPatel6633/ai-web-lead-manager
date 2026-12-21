@@ -37,7 +37,11 @@ export async function saveVisitorMessage(db: Db, conversationId: string, content
      )`,
     [conversationId, content, estimateTokens(content)],
   );
-  await db.query("update conversations set updated_at = now() where id = $1", [conversationId]);
+  // A new message reopens an ended chat; it is extracted again when it goes quiet (4.11).
+  await db.query(
+    "update conversations set updated_at = now(), status = 'open', ended_at = null where id = $1",
+    [conversationId],
+  );
   return res.rowCount === 1;
 }
 
@@ -76,6 +80,7 @@ export interface CallUsage {
   cost_usd: number;
   latency_ms: number;
   time_to_first_token_ms?: number | null;
+  prompt_version?: string | null;
 }
 
 export interface ReplyToSave {
@@ -97,27 +102,7 @@ export async function saveReply(client: PoolClient, r: ReplyToSave): Promise<str
     [r.conversationId, r.reply, r.replyTokens],
   );
   const messageId = msg.rows[0]!.id;
-  for (const u of r.usage) {
-    await client.query(
-      `insert into llm_calls
-         (conversation_id, message_id, task, model, input_tokens, output_tokens, cost_usd, latency_ms,
-          provider, time_to_first_token_ms)
-       values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)`,
-      [
-        r.conversationId,
-        // The chat call produced this reply; a summary call produced no message.
-        u.task === "chat" ? messageId : null,
-        u.task,
-        u.model,
-        u.input_tokens,
-        u.output_tokens,
-        u.cost_usd,
-        u.latency_ms,
-        u.provider ?? "anthropic",
-        u.time_to_first_token_ms ?? null,
-      ],
-    );
-  }
+  await insertCalls(client, r.conversationId, messageId, r.usage);
   if (r.summary) {
     await client.query(
       "update conversations set summary = $2, summary_through = $3 where id = $1",
@@ -143,4 +128,35 @@ export async function listMessages(db: Db, conversationId: string): Promise<Show
     [conversationId],
   );
   return res.rows.map((r) => ({ role: r.role, content: r.content, createdAt: r.created_at.toISOString() }));
+}
+
+// Saves LLM calls. The chat call is linked to the reply it produced; every other
+// call (summary, extraction, brief) produced no message.
+export async function insertCalls(
+  db: Db,
+  conversationId: string | null,
+  replyMessageId: string | null,
+  usage: CallUsage[],
+): Promise<void> {
+  for (const u of usage) {
+    await db.query(
+      `insert into llm_calls
+         (conversation_id, message_id, task, model, input_tokens, output_tokens, cost_usd, latency_ms,
+          provider, time_to_first_token_ms, prompt_version)
+       values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11)`,
+      [
+        conversationId,
+        u.task === "chat" ? replyMessageId : null,
+        u.task,
+        u.model,
+        u.input_tokens,
+        u.output_tokens,
+        u.cost_usd,
+        u.latency_ms,
+        u.provider ?? "anthropic",
+        u.time_to_first_token_ms ?? null,
+        u.prompt_version ?? null,
+      ],
+    );
+  }
 }

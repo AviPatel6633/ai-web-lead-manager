@@ -23,6 +23,11 @@ export interface Config {
   // PostgreSQL connection string (D10). Required: no default, so a server that forgot
   // it stops at startup instead of quietly trying localhost.
   databaseUrl: string;
+  // A chat with no new message for this long ends, and its lead is extracted (4.11).
+  conversationIdleMinutes?: number;
+  // Bearer token for the internal endpoints (leads list, ending a chat) until
+  // sign-in arrives in Phase 7. Empty = those endpoints are off.
+  adminToken?: string;
 }
 
 function readNumber(name: string, fallback: number): number {
@@ -66,5 +71,7 @@ export function loadConfig(): Config {
     aiServiceUrl: readUrl("AI_SERVICE_URL", "http://localhost:8000"),
     aiServiceTimeoutMs: readNumber("AI_SERVICE_TIMEOUT_MS", 65_000),
     databaseUrl: readDatabaseUrl(),
+    conversationIdleMinutes: readNumber("CONVERSATION_IDLE_MINUTES", 10),
+    adminToken: process.env.ADMIN_TOKEN ?? "",
   };
 }

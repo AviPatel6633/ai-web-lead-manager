@@ -2,6 +2,7 @@ import express, { type Request, type Response } from "express";
 import { chatRouter } from "./chat/routes.js";
 import type { Config } from "./config.js";
 import type { Pool } from "./db/pool.js";
+import { leadsRouter } from "./leads/routes.js";
 
 export interface AppDeps {
   config: Config;
@@ -21,6 +22,8 @@ export function createApp({ config, db, fetch: fetchFn = fetch }: AppDeps) {
 
   // POST /api/chat (and, from 2.7, reading a saved chat): src/chat/routes.ts.
   app.use("/api", chatRouter({ config, db, fetch: fetchFn }));
+  // Leads and ending a chat (Phase 4).
+  app.use("/api", leadsRouter({ config, db }));
 
   return app;
 }
