@@ -154,6 +154,7 @@ class RecordingLLM:
 
     async def generate(self, system, messages, task, max_tokens=None):
         self.systems.append(system)
+        self.last_messages = messages
         return LLMResult(text="Cleaning costs Rs 1,500 [1].", usage=usage())
 
     async def generate_structured(self, system, messages, tool, task, max_tokens=None):
@@ -173,7 +174,9 @@ def test_chat_with_context_cites_its_sources():
     body = {"messages": [{"role": "user", "content": "How much is cleaning?"}],
             "context": [c.model_dump() for c in CHUNKS]}
     data = post(llm, body).json()
-    assert "[1] Price list > Cleaning" in llm.systems[0]
+    # 10.1: the excerpts ride on the newest visitor message, not the system prompt.
+    assert "[1] Price list > Cleaning" in llm.last_messages[-1].content
+    assert "The visitor's message:\nHow much is cleaning?" in llm.last_messages[-1].content
     assert data["citations"] == ["11"]
 
 

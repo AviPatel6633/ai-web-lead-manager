@@ -4,7 +4,8 @@ import { useApi } from "../useApi";
 
 interface UsageData {
   byDay: Array<{ day: string; calls: number; cost_usd: number }>;
-  byTask: Array<{ task: string; calls: number; cost_usd: number }>;
+  // cached_share (10.1): how much of the prompt came from the prompt cache, 0 to 1.
+  byTask: Array<{ task: string; calls: number; cost_usd: number; cached_share?: number }>;
 }
 
 const TASKS: Record<string, string> = {
@@ -17,6 +18,7 @@ const TASKS: Record<string, string> = {
   moderation: "Safety checks",
   attachment: "Reading attachments",
   search_decision: "Deciding when to search",
+  agent: "Team assistant",
 };
 
 export function Usage(_: PageProps) {
@@ -30,10 +32,13 @@ export function Usage(_: PageProps) {
       <p>AI cost so far: <strong>{money(total)}</strong></p>
       <h2>By kind of work</h2>
       <table className="table">
-        <thead><tr><th>Work</th><th>AI calls</th><th>Cost</th></tr></thead>
+        <thead><tr><th>Work</th><th>AI calls</th><th>Cost</th><th>Prompt from cache</th></tr></thead>
         <tbody>
           {data.byTask.map((t) => (
-            <tr key={t.task}><td>{TASKS[t.task] ?? t.task}</td><td>{t.calls}</td><td>{money(t.cost_usd)}</td></tr>
+            <tr key={t.task}>
+              <td>{TASKS[t.task] ?? t.task}</td><td>{t.calls}</td><td>{money(t.cost_usd)}</td>
+              <td>{t.cached_share ? `${Math.round(t.cached_share * 100)}%` : "–"}</td>
+            </tr>
           ))}
         </tbody>
       </table>

@@ -84,7 +84,10 @@ function isUsage(u: unknown): u is CallUsage {
     typeof x.cost_usd === "number" && Number.isInteger(x.latency_ms) &&
     (x.provider === undefined || ["anthropic", "openai", "ollama", "voyage", "fake"].includes(x.provider as string)) &&
     (x.time_to_first_token_ms === undefined || x.time_to_first_token_ms === null ||
-      Number.isInteger(x.time_to_first_token_ms))
+      Number.isInteger(x.time_to_first_token_ms)) &&
+    // 10.1: older AI services leave the cache counts out.
+    (x.cache_write_tokens === undefined || Number.isInteger(x.cache_write_tokens)) &&
+    (x.cache_read_tokens === undefined || Number.isInteger(x.cache_read_tokens))
   );
 }
 

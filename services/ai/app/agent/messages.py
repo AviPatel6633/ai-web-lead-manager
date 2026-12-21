@@ -57,7 +57,9 @@ def to_claude(messages: list[AgentMessage]) -> list[dict]:
 
 
 def to_openai(system: str, messages: list[AgentMessage]) -> list[dict]:
-    out: list[dict] = [{"role": "system", "content": system}]
+    from app.llm import plain_system
+
+    out: list[dict] = [{"role": "system", "content": plain_system(system)}]
     for m in messages:
         if m.role == "tool":
             content = ("ERROR: " if m.is_error else "") + m.text

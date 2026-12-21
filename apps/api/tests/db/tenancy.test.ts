@@ -289,3 +289,25 @@ describe("business profile and limits (7.5, 7.6)", () => {
     expect((await pool.query("select monthly_budget_usd from organizations where id = $1", [orgId])).rows[0].monthly_budget_usd).toBeNull();
   });
 });
+
+describe("prompt cache counts (10.1)", () => {
+  it("saves cache tokens and shows how much of the prompt came from the cache", async () => {
+    const { insertCalls } = await import("../../src/chat/repository.js");
+    const orgId = await org("cachey");
+    await user("cache@cachey.example", orgId);
+    await insertCalls(pool, null, null, [
+      { task: "chat", model: "m", input_tokens: 100, output_tokens: 5, cost_usd: 0.01, latency_ms: 1, cache_write_tokens: 100, cache_read_tokens: 300 },
+      { task: "extraction", model: "m", input_tokens: 50, output_tokens: 5, cost_usd: 0.01, latency_ms: 1 },
+    ], orgId);
+    const saved = await pool.query("select task, cache_write_tokens, cache_read_tokens from llm_calls order by task");
+    expect(saved.rows).toEqual([
+      { task: "chat", cache_write_tokens: 100, cache_read_tokens: 300 },
+      { task: "extraction", cache_write_tokens: 0, cache_read_tokens: 0 },
+    ]);
+    const agent = await signIn(app(), "cache@cachey.example");
+    const usage = await agent.get("/api/app/usage");
+    const chat = usage.body.byTask.find((t: { task: string }) => t.task === "chat");
+    expect(chat.cached_share).toBeCloseTo(0.6);
+    expect(usage.body.byTask.find((t: { task: string }) => t.task === "extraction").cached_share).toBe(0);
+  });
+});

@@ -91,6 +91,9 @@ export interface CallUsage {
   latency_ms: number;
   time_to_first_token_ms?: number | null;
   prompt_version?: string | null;
+  // 10.1: input tokens written to / read from the prompt cache (not in input_tokens).
+  cache_write_tokens?: number;
+  cache_read_tokens?: number;
 }
 
 export interface ReplyToSave {
@@ -161,8 +164,9 @@ export async function insertCalls(
     await db.query(
       `insert into llm_calls
          (conversation_id, message_id, task, model, input_tokens, output_tokens, cost_usd, latency_ms,
-          provider, time_to_first_token_ms, prompt_version, org_id, trace_id)
-       values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13)`,
+          provider, time_to_first_token_ms, prompt_version, org_id, trace_id,
+          cache_write_tokens, cache_read_tokens)
+       values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15)`,
       [
         conversationId,
         u.task === "chat" ? replyMessageId : null,
@@ -178,6 +182,8 @@ export async function insertCalls(
         orgId,
         // 8.4: links the call to its trace (null when tracing is off).
         currentTraceId(),
+        u.cache_write_tokens ?? 0,
+        u.cache_read_tokens ?? 0,
       ],
     );
   }

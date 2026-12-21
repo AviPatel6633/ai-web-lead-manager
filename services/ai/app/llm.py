@@ -33,12 +33,72 @@ def prices_for(model: str) -> dict[str, float] | None:
     return settings.llm_prices_per_mtok.get(model) or PRICES_PER_MTOK.get(model)
 
 
-def estimate_cost(model: str, input_tokens: int, output_tokens: int) -> float | None:
+# 10.1 prompt caching: a cache write costs 1.25x the input price (5-minute
+# cache), a cache read 0.1x. OpenAI caches by itself and charges no write.
+CACHE_WRITE_FACTOR = 1.25
+CACHE_READ_FACTOR = 0.1
+
+
+def estimate_cost(
+    model: str, input_tokens: int, output_tokens: int, cache_write_tokens: int = 0, cache_read_tokens: int = 0
+) -> float | None:
+    """USD for one call. input_tokens are the uncached input tokens only."""
     prices = prices_for(model)
     if prices is None:
         logger.warning("No price data for model %s, cannot estimate cost", model)
         return None
-    return (input_tokens * prices["input"] + output_tokens * prices["output"]) / 1_000_000
+    cache_in = cache_write_tokens * CACHE_WRITE_FACTOR + cache_read_tokens * CACHE_READ_FACTOR
+    return ((input_tokens + cache_in) * prices["input"] + output_tokens * prices["output"]) / 1_000_000
+
+
+# --- 10.1 Prompt caching ---
+# The chat's system prompt is "stable part + CACHE_BREAK + changing part". The
+# stable part (rules + the business profile) is the same for every chat of a
+# business, so Claude can cache it; the summary after the break changes now and
+# then. Other providers never see the marker (plain_system).
+CACHE_BREAK = "\n\n<!-- cache-break -->\n\n"
+
+
+def plain_system(system: str) -> str:
+    return system.replace(CACHE_BREAK, "\n\n")
+
+
+def claude_system(system: str, cache: bool) -> str | list[dict]:
+    """The system prompt as Claude blocks, the stable part marked for caching."""
+    stable, _, rest = system.partition(CACHE_BREAK)
+    if not cache:
+        return plain_system(system)
+    blocks: list[dict] = [{"type": "text", "text": stable, "cache_control": {"type": "ephemeral"}}]
+    if rest.strip():
+        blocks.append({"type": "text", "text": rest})
+    return blocks
+
+
+def mark_for_cache(messages: list[dict], index: int) -> None:
+    """Put a cache breakpoint on the last block of messages[index] (in place)."""
+    if not -len(messages) <= index < len(messages):
+        return
+    message = messages[index]
+    content = message["content"]
+    if isinstance(content, str):
+        if not content:
+            return
+        content = [{"type": "text", "text": content}]
+    else:
+        content = [dict(b) for b in content]
+    content[-1]["cache_control"] = {"type": "ephemeral"}
+    messages[index] = {**message, "content": content}
+
+
+def caches(task: str) -> bool:
+    return settings.prompt_cache and task in settings.prompt_cache_tasks
+
+
+def claude_cache_tokens(usage) -> dict[str, int]:
+    return {
+        "cache_write_tokens": getattr(usage, "cache_creation_input_tokens", None) or 0,
+        "cache_read_tokens": getattr(usage, "cache_read_input_tokens", None) or 0,
+    }
 
 
 def model_for_task(task: str, provider: str = "anthropic") -> str:
@@ -174,17 +234,21 @@ def make_usage(
     output_tokens: int,
     started: float,
     first_token: float | None = None,
+    cache_write_tokens: int = 0,
+    cache_read_tokens: int = 0,
 ) -> LLMUsage:
     """Usage for one call, with its cost and latency, logged the same way for every provider."""
     latency_ms = (time.perf_counter() - started) * 1000
-    cost = estimate_cost(model, input_tokens, output_tokens)
+    cost = estimate_cost(model, input_tokens, output_tokens, cache_write_tokens, cache_read_tokens)
     logger.info(
-        "task: %s | provider: %s | model: %s | %s input and %s output tokens in %.0f ms "
-        "(estimate cost %s)",
+        "task: %s | provider: %s | model: %s | %s input (+%s cache write, %s cache read) and %s output "
+        "tokens in %.0f ms (estimate cost %s)",
         task,
         provider,
         model,
         input_tokens,
+        cache_write_tokens,
+        cache_read_tokens,
         output_tokens,
         latency_ms,
         f"${cost:.6f}" if cost is not None else "unknown",
@@ -195,6 +259,8 @@ def make_usage(
         model=model,
         input_tokens=input_tokens,
         output_tokens=output_tokens,
+        cache_write_tokens=cache_write_tokens,
+        cache_read_tokens=cache_read_tokens,
         # No price for this model: estimate_cost already logged a warning, and
         # the call is saved with cost 0 rather than not at all.
         cost_usd=cost if cost is not None else 0.0,
@@ -285,8 +351,17 @@ class ClaudeClient:
     async def _create_with_retries(self, *, task: str = "unknown", **request) -> BetaMessage:
         return await self._retrying(task, lambda: self._client.beta.messages.create(**request))
 
-    def _request(self, system: str, messages: list[ChatMessage], model: str, max_tokens: int | None):
+    def _request(self, system: str, messages: list[ChatMessage], model: str, max_tokens: int | None, task: str = ""):
         options = {}
+        cache = caches(task)
+        claude_messages = to_claude_messages(messages)
+        if cache:
+            # 10.1: the history up to the last assistant reply is the same on the
+            # next turn, so cache it. The newest user turn carries this turn's
+            # document excerpts, which the next turn won't repeat.
+            last_reply = max((i for i, m in enumerate(claude_messages) if m["role"] == "assistant"), default=None)
+            if last_reply is not None:
+                mark_for_cache(claude_messages, last_reply)
         # If Claude's safety checks decline, the API retries on a fallback model.
         # Haiku has no server-side fallback, so don't ask for one there.
         if not model.startswith("claude-haiku"):
@@ -294,8 +369,8 @@ class ClaudeClient:
         return dict(
             model=model,
             max_tokens=max_tokens or self._max_tokens,
-            system=system,
-            messages=to_claude_messages(messages),
+            system=claude_system(system, cache),
+            messages=claude_messages,
             # Chat replies are short; low effort keeps them fast and cheap.
             output_config={"effort": "low"},
             **options,
@@ -310,7 +385,7 @@ class ClaudeClient:
         start = time.perf_counter()
         try:
             response = await self._create_with_retries(
-                task=task, **self._request(system, messages, model, max_tokens)
+                task=task, **self._request(system, messages, model, max_tokens, task)
             )
         except anthropic.APIError as exc:
             raise claude_error(exc) from exc
@@ -321,6 +396,7 @@ class ClaudeClient:
             input_tokens=response.usage.input_tokens,
             output_tokens=response.usage.output_tokens,
             started=start,
+            **claude_cache_tokens(response.usage),
         )
         return LLMResult(text=reply_text(response), usage=usage)
 
@@ -334,7 +410,7 @@ class ClaudeClient:
     ) -> StructuredResult:
         """One call that must answer by filling `tool` (4.2): structured output."""
         model = model_for_task(task, self.provider)
-        request = self._request(system, messages, model, max_tokens)
+        request = self._request(system, messages, model, max_tokens, task)
         request["tools"] = [tool]
         request["tool_choice"] = {"type": "tool", "name": tool["name"]}
         start = time.perf_counter()
@@ -349,6 +425,7 @@ class ClaudeClient:
             input_tokens=response.usage.input_tokens,
             output_tokens=response.usage.output_tokens,
             started=start,
+            **claude_cache_tokens(response.usage),
         )
         for block in response.content:
             if block.type == "tool_use" and block.name == tool["name"]:
@@ -360,8 +437,11 @@ class ClaudeClient:
         from app.agent.messages import ToolCall, ToolTurn, to_claude
 
         model = model_for_task(task, self.provider)
-        request = self._request(system, [], model, max_tokens)
+        request = self._request(system, [], model, max_tokens, task)
         request["messages"] = to_claude(messages)
+        if caches(task):
+            # 10.1: each agent step resends every earlier step; cache up to the newest.
+            mark_for_cache(request["messages"], -1)
         request["tools"] = tools
         start = time.perf_counter()
         try:
@@ -375,6 +455,7 @@ class ClaudeClient:
             input_tokens=response.usage.input_tokens,
             output_tokens=response.usage.output_tokens,
             started=start,
+            **claude_cache_tokens(response.usage),
         )
         text = "".join(b.text for b in response.content if b.type == "text")
         calls = [ToolCall(b.id, b.name, dict(b.input)) for b in response.content if b.type == "tool_use"]
@@ -386,7 +467,7 @@ class ClaudeClient:
         """Stream one reply (Phase 3). Retries only before the first event arrives."""
         task = task or "unknown"
         model = model_for_task(task, self.provider)
-        request = self._request(system, messages, model, max_tokens)
+        request = self._request(system, messages, model, max_tokens, task)
         start = time.perf_counter()
         first_token: float | None = None
         sent_start = False
@@ -426,6 +507,7 @@ class ClaudeClient:
             output_tokens=final.usage.output_tokens,
             started=start,
             first_token=first_token,
+            **claude_cache_tokens(final.usage),
         )
         yield LLMResult(text=reply_text(final), usage=usage)
 

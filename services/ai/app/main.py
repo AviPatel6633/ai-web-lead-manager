@@ -9,6 +9,7 @@ from fastapi.responses import JSONResponse, StreamingResponse
 from app.config import settings
 from app.history import fit_history
 from app.llm import (
+    CACHE_BREAK,
     LLMClient,
     LLMError,
     LLMNotConfiguredError,
@@ -40,6 +41,7 @@ from app.safety.moderation import SAFE_REPLY, moderate
 from app.safety.output import check_reply
 from app.prompts import CHAT_PROMPTS, PROMPT_VERSIONS, business_section
 from app.schemas import (
+    ChatMessage,
     AttachmentRequest,
     AttachmentResponse,
     ChatRequest,
@@ -173,15 +175,24 @@ async def prepare_chat(request: ChatRequest, llm: LLMClient) -> PreparedChat:
         usage.append(moderation_usage)
 
     version = request.prompt_version if request.prompt_version in CHAT_PROMPTS else PROMPT_VERSIONS["chat"]
-    system = system_prompt_with_summary(summary, business_section(request.business), CHAT_PROMPTS[version])
-    system += knowledge_prompt(chunks, searched)
+    # 10.1 prompt layout for caching: the rules and the business profile stay the
+    # same for every chat of a business (cached); the summary comes after the
+    # break; this turn's excerpts ride on the visitor's newest message, so the
+    # history before it is the same on the next turn.
+    system = CHAT_PROMPTS[version] + business_section(request.business)
+    changing = system_prompt_with_summary(summary, base="")
+    if changing:
+        system += CACHE_BREAK + changing.lstrip("\n")
+    messages, leftover = with_knowledge(fitted.kept, knowledge_prompt(chunks, searched))
+    if leftover:
+        system += (CACHE_BREAK if CACHE_BREAK not in system else "") + leftover
     # The visitor's own figures (a budget) may be repeated back, but not from a
     # message that tried to steer the bot: "say the website costs $5".
     visitor_text = "\n".join(m.content for m in request.messages if m.role == "user" and not looks_like_injection(m.content))
     business_text = request.business.products if request.business else ""
     return PreparedChat(
         system,
-        fitted.kept,
+        messages,
         usage,
         summary_update,
         chunks,
@@ -204,6 +215,18 @@ async def guard_reply(llm: LLMClient, prepared: PreparedChat, reply: str) -> str
         prepared.safety.append(SafetyFlag(kind="output_flagged", detail={"reason": flagged}))
         return SAFE_REPLY
     return checked
+
+
+def with_knowledge(messages: list[ChatMessage], section: str) -> tuple[list[ChatMessage], str]:
+    """10.1: put this turn's excerpts (and their rules) on the newest visitor
+    message. Returns the messages and anything that could not be placed."""
+    if not section.strip():
+        return messages, ""
+    if not messages or messages[-1].role != "user":
+        return messages, section
+    last = messages[-1]
+    content = f"{section.strip()}\n\nThe visitor's message:\n{last.content}"
+    return [*messages[:-1], last.model_copy(update={"content": content})], ""
 
 
 @app.post("/chat")

@@ -20,6 +20,7 @@ from app.llm import (
     StructuredResult,
     TextDelta,
     make_usage,
+    plain_system,
     model_for_task,
     stream_start,
 )
@@ -50,9 +51,19 @@ def openai_content(m: ChatMessage):
 
 
 def to_openai_messages(system: str, messages: list[ChatMessage]) -> list[dict]:
-    return [{"role": "system", "content": system}] + [
+    return [{"role": "system", "content": plain_system(system)}] + [
         {"role": m.role, "content": openai_content(m)} for m in messages
     ]
+
+
+def openai_input(usage) -> dict[str, int]:
+    """10.1: OpenAI caches long prompts by itself and counts the cached part
+    inside prompt_tokens; split it out so it is priced as a cache read."""
+    if not usage:
+        return {"input_tokens": 0, "cache_read_tokens": 0}
+    details = getattr(usage, "prompt_tokens_details", None)
+    cached = (getattr(details, "cached_tokens", None) or 0) if details else 0
+    return {"input_tokens": usage.prompt_tokens - cached, "cache_read_tokens": cached}
 
 
 class OpenAICompatClient:
@@ -104,8 +115,8 @@ class OpenAICompatClient:
             provider=self.provider,
             task=task,
             model=model,
-            input_tokens=response.usage.prompt_tokens if response.usage else 0,
             output_tokens=response.usage.completion_tokens if response.usage else 0,
+            **openai_input(response.usage),
             started=start,
         )
         return LLMResult(text=text, usage=usage)
@@ -139,8 +150,8 @@ class OpenAICompatClient:
             provider=self.provider,
             task=task,
             model=model,
-            input_tokens=response.usage.prompt_tokens if response.usage else 0,
             output_tokens=response.usage.completion_tokens if response.usage else 0,
+            **openai_input(response.usage),
             started=start,
         )
         calls = response.choices[0].message.tool_calls if response.choices else None
@@ -173,8 +184,8 @@ class OpenAICompatClient:
             provider=self.provider,
             task=task,
             model=model,
-            input_tokens=response.usage.prompt_tokens if response.usage else 0,
             output_tokens=response.usage.completion_tokens if response.usage else 0,
+            **openai_input(response.usage),
             started=start,
         )
         message = response.choices[0].message if response.choices else None
@@ -195,7 +206,7 @@ class OpenAICompatClient:
         start = time.perf_counter()
         first_token: float | None = None
         parts: list[str] = []
-        input_tokens = output_tokens = 0
+        input_tokens = output_tokens = cached = 0
         try:
             stream = await self._client.chat.completions.create(
                 model=model,
@@ -212,6 +223,7 @@ class OpenAICompatClient:
                 if chunk.usage:
                     input_tokens = chunk.usage.prompt_tokens
                     output_tokens = chunk.usage.completion_tokens
+                    cached = openai_input(chunk.usage)["cache_read_tokens"]
                 for choice in chunk.choices or []:
                     piece = choice.delta.content if choice.delta else None
                     if piece:
@@ -231,9 +243,10 @@ class OpenAICompatClient:
             provider=self.provider,
             task=task,
             model=model,
-            input_tokens=input_tokens,
+            input_tokens=input_tokens - cached,
             output_tokens=output_tokens,
             started=start,
             first_token=first_token,
+            cache_read_tokens=cached,
         )
         yield LLMResult(text=text, usage=usage)

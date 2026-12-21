@@ -85,6 +85,10 @@ class LLMUsage(BaseModel):
     latency_ms: int
     # Streamed calls only (3.6, 10.3): how long until the first token arrived.
     time_to_first_token_ms: int | None = None
+    # 10.1 prompt caching: input tokens written to / read from the cache. They
+    # are not in input_tokens (which counts only uncached input).
+    cache_write_tokens: int = 0
+    cache_read_tokens: int = 0
     # Which prompt version made this call (4.6).
     prompt_version: str | None = None
 

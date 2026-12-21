@@ -53,6 +53,10 @@ class Settings(BaseSettings):
     # How the chat uses the knowledge base (5.9, 5.11): "always" searches before
     # every reply; "tool" lets the model decide when to search.
     knowledge_mode: str = "always"
+    # 10.1 prompt caching (Claude): cache the stable prefix of these tasks' calls.
+    # Calls under the model's minimum cacheable length are simply not cached.
+    prompt_cache: bool = True
+    prompt_cache_tasks: list[str] = ["chat", "agent"]
     # Where services/ai calls apps/api back to search in "tool" mode, and the
     # shared secret it sends (same value as INTERNAL_TOKEN in apps/api/.env).
     api_internal_url: str = "http://localhost:4000"

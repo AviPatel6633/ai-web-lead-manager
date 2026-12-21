@@ -227,7 +227,10 @@ export function dashboardRouter(deps: DashboardDeps): Router {
        from llm_calls where created_at >= date_trunc('month', now()) group by 1 order by 1`,
     );
     const byTask = await client.query(
-      `select task, count(*)::int as calls, sum(cost_usd)::float as cost_usd
+      `select task, count(*)::int as calls, sum(cost_usd)::float as cost_usd,
+              -- 10.1: share of the prompt read from the prompt cache (0 to 1)
+              coalesce(sum(cache_read_tokens)::float
+                / nullif(sum(input_tokens + cache_read_tokens + cache_write_tokens), 0), 0) as cached_share
        from llm_calls where created_at >= date_trunc('month', now()) group by 1 order by 3 desc`,
     );
     res.json({ byDay: byDay.rows, byTask: byTask.rows });
