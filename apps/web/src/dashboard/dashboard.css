@@ -79,3 +79,4 @@ ol.funnel li { position: relative; isolation: isolate; padding: 6px 10px; font-s
 ol.funnel li span { position: absolute; inset: 0 auto 0 0; background: #ccfbf1; border-radius: 6px; z-index: -1; }
 .table.compact th, .table.compact td { padding: 6px 10px; }
 @media (max-width: 900px) { .split { grid-template-columns: 1fr; } }
+.chip-button { font-size: 13px; padding: 4px 10px; border-radius: 999px; background: #f0fdfa; border-color: #99f6e4; }

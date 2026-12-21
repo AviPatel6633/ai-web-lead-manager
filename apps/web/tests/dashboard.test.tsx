@@ -148,3 +148,32 @@ describe("leads and analytics pages (8.1-8.3)", () => {
     expect(JSON.parse(String((patch[1] as RequestInit).body))).toEqual({ feedback: "bad", corrections: { budget: "3 lakh" } });
   });
 });
+
+describe("assistant page (9.3)", () => {
+  it("asks, shows the answer, and approves an edited draft", async () => {
+    const draft = { id: "a1", lead_name: "Asha", payload: { to: "asha@candle.example", subject: "Your shop", body: "Hi Asha..." }, status: "pending", error: null };
+    let pending = [draft];
+    const fn = fakeApi({
+      "GET /api/auth/me": [200, { ...ME, org: { ...ME.org, features: { ...ME.org.features, agent: true } } }],
+      "GET /api/app/agent/actions?status=pending": () => [200, { actions: pending }],
+      "GET /api/app/agent/runs": [200, { runs: [] }],
+      "POST /api/app/agent/runs": [201, { id: "r1", request: "Draft follow-ups", status: "done", answer: "One draft is waiting.", steps: [{ step: 1, tool_calls: [{ name: "search_leads" }] }], actions: [draft], created_at: "" }],
+      "GET /api/app/agent/runs/r1": [200, { id: "r1", request: "Draft follow-ups", status: "done", answer: "One draft is waiting.", created_at: "" }],
+      "POST /api/app/agent/actions/a1/approve": () => {
+        pending = [];
+        return [200, { status: "sent" }];
+      },
+    });
+    navigate("/app/assistant");
+    render(<DashboardApp />);
+    expect(await screen.findByDisplayValue("Your shop")).toBeTruthy();
+    fireEvent.change(screen.getByLabelText("Ask the assistant"), { target: { value: "Draft follow-ups" } });
+    fireEvent.click(screen.getByRole("button", { name: "Ask" }));
+    expect(await screen.findByText("One draft is waiting.")).toBeTruthy();
+    fireEvent.change(screen.getByDisplayValue("Your shop"), { target: { value: "Your Candle Co shop" } });
+    fireEvent.click(screen.getByText("Approve and send"));
+    expect(await screen.findByText("Nothing waiting.")).toBeTruthy();
+    const approve = fn.mock.calls.find((c) => String(c[0]).endsWith("/approve"))!;
+    expect(JSON.parse(String((approve[1] as RequestInit).body))).toEqual({ subject: "Your Candle Co shop", body: "Hi Asha..." });
+  });
+});

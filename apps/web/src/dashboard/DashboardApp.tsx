@@ -14,6 +14,7 @@ import { Leads } from "./pages/Leads";
 import { Conversation } from "./pages/Conversation";
 import { Analytics } from "./pages/Analytics";
 import { Experiments } from "./pages/Experiments";
+import { Assistant } from "./pages/Assistant";
 import { AdminPanel } from "./admin/AdminPanel";
 import "./dashboard.css";
 
@@ -26,6 +27,7 @@ const NAV: Array<{ path: string; label: string; page: (p: PageProps) => React.Re
   { path: "/app", label: "Overview", page: (p) => <Overview {...p} /> },
   { path: "/app/leads", label: "Leads", page: (p) => <Leads {...p} /> },
   { path: "/app/analytics", label: "Analytics", page: (p) => <Analytics {...p} /> },
+  { path: "/app/assistant", label: "Assistant", page: (p) => <Assistant {...p} />, feature: "agent" },
   { path: "/app/experiments", label: "A/B tests", page: (p) => <Experiments {...p} />, feature: "abTests" },
   { path: "/app/websites", label: "Websites", page: (p) => <Websites {...p} /> },
   { path: "/app/knowledge", label: "Knowledge base", page: (p) => <Knowledge {...p} /> },
