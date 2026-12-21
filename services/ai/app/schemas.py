@@ -5,10 +5,18 @@ from pydantic import BaseModel, Field, model_validator
 
 class ChatMessage(BaseModel):
     role: Literal["user", "assistant"]
-    content: str = Field(min_length=1, max_length=4000)
+    # apps/api limits what a visitor types to 4,000 characters (step 2.4). Saved
+    # replies can be longer (max_tokens 1024 is ~4,000+ characters), and they come
+    # back in every later request, so this limit is wider.
+    content: str = Field(min_length=1, max_length=20_000)
+    # The message's size in tokens, as saved by apps/api (G4): exact for replies,
+    # characters / 4 for visitor messages. Optional so older callers still work.
+    tokens: int | None = Field(default=None, ge=0)
 
 
 class ChatRequest(BaseModel):
+    # The rolling summary of everything before `messages` (step 2.6); empty until then.
+    summary: str = Field(default="", max_length=20_000)
     messages: list[ChatMessage] = Field(min_length=1, max_length=50)
 
     @model_validator(mode="after")
@@ -20,5 +28,18 @@ class ChatRequest(BaseModel):
         return self
 
 
+class LLMUsage(BaseModel):
+    """One LLM call: what apps/api saves as a row in llm_calls (D1, D5)."""
+
+    task: str
+    model: str
+    input_tokens: int
+    output_tokens: int
+    cost_usd: float
+    latency_ms: int
+
+
 class ChatResponse(BaseModel):
     reply: str
+    # Every LLM call this request made, so apps/api can save their cost (D5).
+    usage: list[LLMUsage]
