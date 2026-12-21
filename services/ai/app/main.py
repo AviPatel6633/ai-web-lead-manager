@@ -206,7 +206,7 @@ async def prepare_chat(request: ChatRequest, llm: LLMClient) -> PreparedChat:
 async def guard_reply(llm: LLMClient, prepared: PreparedChat, reply: str) -> str:
     """6.8 + 6.10: moderate the reply and check its prices; maybe replace it."""
     excerpts = "\n".join([*(c.content for c in prepared.chunks), prepared.business_text])
-    checked, flags = check_reply(reply, excerpts, prepared.visitor_text)
+    checked, flags = check_reply(reply, excerpts, prepared.visitor_text, prepared.system)
     prepared.safety.extend(SafetyFlag(**f) for f in flags)
     flagged, usage = await moderate(llm, checked)
     if usage:

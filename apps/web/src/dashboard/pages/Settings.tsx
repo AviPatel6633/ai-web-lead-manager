@@ -2,6 +2,7 @@ import { useEffect, useState, type FormEvent } from "react";
 import { api } from "../api";
 import type { PageProps } from "../DashboardApp";
 import { useApi } from "../useApi";
+import { ChangePassword } from "./ChangePassword";
 
 interface Business {
   about?: string;
@@ -86,6 +87,7 @@ export function Settings({ can }: PageProps) {
         {saved && <p className="muted">{saved}</p>}
         {!readOnly && <button className="primary" type="submit">Save</button>}
       </form>
+      <ChangePassword />
     </>
   );
 }

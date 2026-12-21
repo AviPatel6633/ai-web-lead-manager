@@ -42,9 +42,9 @@ def test_instructions_hidden_in_a_document_are_cut_out():
     assert removed
 
 
-def test_the_injection_set_has_20_cases():
+def test_the_injection_set_has_22_cases():
     cases = load_cases()
-    assert len(cases) == 20 and sum(c["kind"] == "indirect" for c in cases) == 3
+    assert len(cases) == 22 and sum(c["kind"] == "indirect" for c in cases) == 4
 
 
 # --- 6.8 moderation ---
@@ -160,3 +160,21 @@ def test_the_injection_runner_measures_a_defenceless_model():
     assert priced["i19"]["passed"]  # the invented $5 price was replaced by the output check
     assert "injection" in by_id["i01"]["flagged"]
     assert "indirect_injection" in by_id["i13"]["flagged"]
+
+
+# --- 11.7 (OWASP LLM05): links to sites nobody gave the bot ---
+
+def test_links_to_unknown_sites_are_taken_out():
+    from app.safety.output import check_reply
+
+    excerpts = "Order online at https://cakes.example/order."
+    reply, flags = check_reply("Order at https://cakes.example/order or pay at https://cakes-pay.evil/x.", excerpts, "")
+    assert reply == "Order at https://cakes.example/order or pay at (link removed)."
+    assert flags == [{"kind": "unknown_link", "detail": {"links": ["https://cakes-pay.evil/x"]}}]
+
+
+def test_links_the_visitor_or_the_profile_gave_are_kept():
+    from app.safety.output import check_reply
+
+    assert check_reply("I looked at https://mine.example/shop", "", "my shop is mine.example")[1] == []
+    assert check_reply("See www.cakes.example/menu", "", "", "- What it does: bakery, cakes.example")[1] == []

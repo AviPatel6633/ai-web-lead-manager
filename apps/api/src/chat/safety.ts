@@ -5,7 +5,7 @@ export interface SafetyFlag {
   detail?: Record<string, unknown>;
 }
 
-const SAFETY_KINDS = new Set(["input_flagged", "output_flagged", "injection", "indirect_injection", "invented_price", "off_topic"]);
+const SAFETY_KINDS = new Set(["input_flagged", "output_flagged", "injection", "indirect_injection", "invented_price", "off_topic", "unknown_link"]);
 
 export function safetyFlags(raw: unknown): SafetyFlag[] {
   if (!Array.isArray(raw)) return [];

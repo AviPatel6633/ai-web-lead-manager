@@ -311,3 +311,20 @@ describe("prompt cache counts (10.1)", () => {
     expect(usage.body.byTask.find((t: { task: string }) => t.task === "extraction").cached_share).toBe(0);
   });
 });
+
+describe("changing a password (11.7)", () => {
+  it("needs the current password, checks the new one, and signs out other sessions", async () => {
+    const orgId = await org("pw");
+    await user("pw@pw.example", orgId);
+    const a = app();
+    const first = await signIn(a, "pw@pw.example");
+    const second = await signIn(a, "pw@pw.example");
+    expect((await first.post("/api/auth/password").set(HEADER).send({ current: "wrong one!!", next: "a new long password" })).status).toBe(403);
+    expect((await first.post("/api/auth/password").set(HEADER).send({ current: PASSWORD, next: "short" })).status).toBe(422);
+    expect((await first.post("/api/auth/password").set(HEADER).send({ current: PASSWORD, next: "a new long password" })).status).toBe(204);
+    expect((await first.get("/api/auth/me")).status).toBe(200);
+    expect((await second.get("/api/auth/me")).status).toBe(401);
+    expect((await request(a).post("/api/auth/login").set(HEADER).send({ email: "pw@pw.example", password: PASSWORD })).status).toBe(401);
+    expect((await request(a).post("/api/auth/login").set(HEADER).send({ email: "pw@pw.example", password: "a new long password" })).status).toBe(204);
+  });
+});

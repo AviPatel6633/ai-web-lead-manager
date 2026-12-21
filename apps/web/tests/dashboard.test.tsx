@@ -141,6 +141,8 @@ describe("leads and analytics pages (8.1-8.3)", () => {
     expect(await screen.findByText("How much is cleaning?")).toBeTruthy();
     expect(screen.getByText("Cleaning costs Rs 1,500.")).toBeTruthy();
     expect(screen.getByText("Tried to change the assistant's rules")).toBeTruthy();
+    // Wait until the form has been filled from the lead, or the change can be overwritten.
+    await screen.findByDisplayValue("2 lakh");
     fireEvent.change(screen.getByLabelText("budget"), { target: { value: "3 lakh" } });
     fireEvent.click(screen.getByText("Save corrections"));
     await screen.findByText(/Saved as a correction/);

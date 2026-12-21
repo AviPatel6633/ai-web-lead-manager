@@ -80,6 +80,32 @@ export function authRouter({ config, db, limiter }: AuthDeps): Router {
     res.status(204).end();
   });
 
+  // 11.7: change your own password. Needs the current one; signs out every
+  // other session of this user (a stolen session stops working).
+  router.post("/password", requireUser(db), async (req: Request, res: Response) => {
+    const auth = signedIn(res);
+    const current = String(req.body?.current ?? "");
+    const next = String(req.body?.next ?? "");
+    const tries = await limiter.hit(`password:${auth.user.id}`, 5, 600);
+    if (!tries.allowed) {
+      res.status(429).json({ detail: "Too many tries, please wait a few minutes" });
+      return;
+    }
+    const row = await db.query<{ password_hash: string }>("select password_hash from users where id = $1", [auth.user.id]);
+    if (!row.rows[0] || !(await verifyPassword(current, row.rows[0].password_hash))) {
+      res.status(403).json({ detail: "The current password is wrong" });
+      return;
+    }
+    const problem = passwordProblem(next, auth.user.email);
+    if (problem) {
+      res.status(422).json({ detail: problem });
+      return;
+    }
+    await db.query("update users set password_hash = $2 where id = $1", [auth.user.id, await hashPassword(next)]);
+    await db.query("delete from sessions where user_id = $1 and id <> $2", [auth.user.id, auth.sessionId]);
+    res.status(204).end();
+  });
+
   router.get("/me", requireUser(db), async (_req: Request, res: Response) => {
     res.json(await describeMe(db, res));
   });
