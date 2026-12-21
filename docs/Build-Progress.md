@@ -38,6 +38,23 @@ I CODE steps are written by Claude. Practice packs, per-phase rebuilds, bug hunt
 | 3.8 Ollama provider | Done | same client, local base URL |
 | 3.9 Fallback + circuit breaker | Done | providers/fallback.py |
 | 3.10 Phase 3 demo | Skipped (owner records demos) | |
+| 4.0 Design doc | Done | docs/Phase-4-Design.md |
+| 4.1 Lead schema | Done | `Lead` model, migration 003 `leads` |
+| 4.2 Structured extraction | Done | forced tool call, all providers |
+| 4.3 Validation + retry | Done | quotes must be in the visitor's words |
+| 4.4 Rule-based score | Done | `SCORE_RULES` in app/leads.py |
+| 4.5 Reasoning + 10-second summary | Done | brief call |
+| 4.6 Prompt versioning | Done | `PROMPT_VERSIONS`, saved on calls and leads |
+| 4.7 Golden eval set | Done | 30 chats in evals/golden/leads.jsonl |
+| 4.8 Eval runner | Done; run on PC | `python -m evals.run_extraction` |
+| 4.9 LLM-as-judge | Done; run on PC | starter grades by Claude: replace with your own grades |
+| 4.10 Evals in CI | Done | .github/workflows/evals.yml (needs the LLM_API_KEY secret) |
+| 4.11 Background extraction job | Done | `npm run worker`, Postgres job queue |
+| 4.12 Model routing by evals | Done (tooling); decision waits for real numbers | `--model task=model`; all tasks stay on Haiku 5.5 |
+| 4.13 Compare providers | Done (tooling); run on PC | `--providers anthropic,openai,ollama` |
+| 4.14 Batch re-scoring | Done | nightly at RESCORE_HOUR_UTC |
+| 4.15 First deploy | Files done; deploy is the owner's step | deploy/ (needs a server and a domain) |
+| 4.16 Phase 4 demo | Skipped (owner records demos) | |
 
 ## Decisions made while building
 
@@ -51,10 +68,15 @@ Defaults picked where the design left a choice; the owner can change any of them
 | B2 | Second provider OpenAI (default model gpt-5-mini, price set in LLM_PRICES_PER_MTOK), third Ollama (llama3.2) | 3.7, 3.8 |
 | B2a | Fallback only before the first token of a stream; breaker opens after 3 failures for 30 s | 3.9 |
 | B2b | A stopped or failed stream saves the partial reply and an estimated LLM call (input tokens from `start`, output chars / 4) | 3.4 |
+| B3 | Intent levels high/medium/low/none; score = contact 30, name 10, need 20, budget 15, timeline 10, intent 15/8/3/0 | 4.4 |
+| B3a | A chat ends after CONVERSATION_IDLE_MINUTES (10) without a message, or by POST /api/conversations/:id/end | 4.11 |
+| B3b | Internal endpoints use an ADMIN_TOKEN bearer until sign-in (Phase 7) | 4.11 |
+| B3c | Batch re-scoring only redoes extraction; the brief and the status stay | 4.14 |
+| B3d | First deploy: one server, Caddy serves the pages and proxies /api | 4.15 |
 
 ## What's next
 
-Phase 4, step 4.0 (lead schema, scoring rules, eval plan).
+Phase 5, step 5.0 (knowledge base: ingestion, search, eval plan).
 
 ## Questions for the owner
 
