@@ -1,43 +1,16 @@
 -- Migration 001: the chat tables (Roadmap step 2.2; design D1 to D3).
 --
--- Step 2.2 started as I CODE: Avi wrote the three tables and passed the check.
--- On 5 Dec it switched to CLAUDE CODES, and Claude finished it after the review:
--- indexes, the summary_through reference, the cost scale, identity ids and the
--- task rule. The check is apps/api/tests/sql/001_check.sql.
---
--- What it must create (docs/Phase-2-Design.md, D1 and D2):
---   conversations  id (a random UUID, D2), created_at, updated_at,
---                  summary (empty for a new chat), summary_through
---   messages       id (an increasing number, D2), conversation_id -> conversations,
---                  role ('user' or 'assistant', nothing else), content, tokens, created_at
---   llm_calls      id, conversation_id -> conversations,
---                  message_id -> messages (empty for a summary call), task, model,
---                  input_tokens, output_tokens, cost_usd, latency_ms, created_at
---
--- What the check also expects:
---   - The database fills in every id, created_at and updated_at that an INSERT leaves out.
---   - A message can't be saved without its conversation, role, content or tokens.
---   - An LLM call can't be saved without its conversation, task, model, token counts,
---     cost or latency. Only message_id may be empty.
---   - A conversation_id or message_id that doesn't exist is refused.
---
--- Yours to decide (the check doesn't test these; the review does):
---   - the column types: which type for money, which for token counts, which for times, and why
---   - what happens to a conversation's messages and LLM calls when the conversation is deleted
---   - which columns get an index, beyond the primary keys
---   - whether summary_through points at a real message, and what that would need
---   - any other rule the data needs (for example, no negative token counts)
---   - no tenant columns yet (D3)
+--   conversations  one row per chat; random UUID id (D2); rolling summary (2.6)
+--   messages       every visitor message and reply, with its token count (G4)
+--   llm_calls      every LLM call with tokens, cost and latency, tagged by task
 --
 -- Rules for migration files:
---   - No BEGIN or COMMIT. The check (and the migration tool from 2.3) runs the whole
---     file inside one transaction, so one mistake undoes all of it.
---   - Once a migration is merged into main, never edit it again: a change is a new file (002_...).
+--   - No BEGIN or COMMIT: the runner (src/db/migrations.ts) wraps each file in
+--     one transaction, so a mistake undoes all of it.
+--   - Once merged into main, never edit a migration: a change is a new file.
 --
--- Run the check from the repo root, with `docker compose up -d` running:
+-- Check it against a database (rolls back, changes nothing):
 --   docker compose exec postgres psql -U leadmanager -d leadmanager -f /checks/001_check.sql
--- It runs this file, checks the result, then rolls everything back, so the database
--- is unchanged and you can run it again after every edit.
 
 -- One row per chat. A new chat has an empty summary and no summary_through.
 create table conversations (

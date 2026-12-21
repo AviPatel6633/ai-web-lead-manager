@@ -1,4 +1,4 @@
--- Check for step 2.2 (I CODE): does apps/api/migrations/001_create_chat_tables.sql
+-- Check for step 2.2: does apps/api/migrations/001_create_chat_tables.sql
 -- build the chat tables from docs/Phase-2-Design.md (D1, D2)?
 --
 -- Run it from the repo root, with `docker compose up -d` running:
