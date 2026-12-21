@@ -1,11 +1,14 @@
 # CI: lint, typecheck and test all three services on every push (Roadmap step 2.8).
 # The three jobs run in parallel, each on a fresh Ubuntu machine. No secrets are
-# needed: the tests use a fake LLM (services/ai) and a fake fetch (apps/api, apps/web).
+# needed: the tests use a fake LLM (services/ai) and a fake fetch (apps/api, apps/web),
+# and apps/api gets its own throwaway PostgreSQL (step 2.3).
 name: CI
 
 on:
   push:
   workflow_dispatch:
+  # 11.2: the deploy workflow runs the same checks before it builds anything.
+  workflow_call:
 
 # The workflow only reads the code, so its GitHub token gets read access only.
 permissions:
@@ -31,9 +34,39 @@ jobs:
       - run: pytest
 
   api:
-    name: apps/api (typecheck + tests)
+    name: apps/api (typecheck + migrate + tests)
     runs-on: ubuntu-latest
     timeout-minutes: 10
+    # The same PostgreSQL as docker-compose.yml, for the database tests (D11).
+    # The password is a throwaway: this database lives only for this job.
+    services:
+      postgres:
+        image: pgvector/pgvector:pg18
+        env:
+          POSTGRES_USER: leadmanager
+          POSTGRES_PASSWORD: leadmanager_dev
+          POSTGRES_DB: leadmanager
+        ports:
+          - 5432:5432
+        # The job's steps start only once this reports healthy (#48).
+        options: >-
+          --health-cmd "pg_isready -U leadmanager -d leadmanager"
+          --health-interval 5s
+          --health-timeout 3s
+          --health-retries 10
+      # Redis for the job queue tests (5.5).
+      redis:
+        image: redis:8
+        ports:
+          - 6379:6379
+        options: >-
+          --health-cmd "redis-cli ping"
+          --health-interval 5s
+          --health-timeout 3s
+          --health-retries 10
+    env:
+      DATABASE_URL: postgres://leadmanager:leadmanager_dev@localhost:5432/leadmanager
+      TEST_REDIS_URL: redis://localhost:6379/15
     defaults:
       run:
         working-directory: apps/api
@@ -46,7 +79,20 @@ jobs:
           cache-dependency-path: apps/api/package-lock.json
       - run: npm ci
       - run: npm run typecheck
+      # Proves the migrations run on an empty database, with the real command.
+      - run: npm run migrate
       - run: npm test
+      # 11.6: back up the test database and prove the backup restores (the
+      # client must match the server's major version, so install pg 18 tools).
+      - name: Backup and restore test
+        working-directory: .
+        run: |
+          sudo apt-get install -y -qq postgresql-common
+          sudo /usr/share/postgresql-common/pgdg/apt.postgresql.org.sh -y
+          sudo apt-get install -y -qq postgresql-client-18
+          export PATH="/usr/lib/postgresql/18/bin:$PATH"
+          scripts/backup.sh /tmp/backups
+          scripts/restore-test.sh /tmp/backups --compare
 
   web:
     name: apps/web (typecheck + tests + build)
@@ -66,3 +112,24 @@ jobs:
       - run: npm run typecheck
       - run: npm test
       - run: npm run build
+
+  images:
+    name: Docker images build (11.1)
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    strategy:
+      matrix:
+        include:
+          - { name: ai, context: services/ai, file: services/ai/Dockerfile }
+          - { name: api, context: ., file: apps/api/Dockerfile }
+          - { name: web, context: ., file: apps/web/Dockerfile }
+    steps:
+      - uses: actions/checkout@v6
+      - uses: docker/setup-buildx-action@v3
+      - uses: docker/build-push-action@v6
+        with:
+          context: ${{ matrix.context }}
+          file: ${{ matrix.file }}
+          push: false
+          cache-from: type=gha,scope=${{ matrix.name }}
+          cache-to: type=gha,mode=max,scope=${{ matrix.name }}

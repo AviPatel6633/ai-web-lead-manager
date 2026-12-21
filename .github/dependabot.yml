@@ -1,0 +1,22 @@
+# 11.7 (OWASP LLM03, supply chain): weekly pull requests for outdated or
+# vulnerable dependencies, grouped so they don't flood the repository.
+version: 2
+updates:
+  - package-ecosystem: npm
+    directory: /apps/api
+    schedule: { interval: weekly }
+    groups: { api: { patterns: ["*"] } }
+  - package-ecosystem: npm
+    directory: /apps/web
+    schedule: { interval: weekly }
+    groups: { web: { patterns: ["*"] } }
+  - package-ecosystem: pip
+    directory: /services/ai
+    schedule: { interval: weekly }
+    groups: { ai: { patterns: ["*"] } }
+  - package-ecosystem: github-actions
+    directory: /
+    schedule: { interval: weekly }
+  - package-ecosystem: docker
+    directories: [/services/ai, /apps/api, /apps/web]
+    schedule: { interval: weekly }

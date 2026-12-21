@@ -1,0 +1,6 @@
+# Copy to terraform.tfvars (git-ignored) and fill in.
+domain      = "leads.example.com"
+alert_email = "alerts@example.com"
+# route53_zone_id = "Z0123456789ABCDEFGHIJ"   # if the domain's DNS is in Route 53
+# monthly_budget_usd = 250
+# app_settings = { LLM_PROVIDERS = "anthropic", EMBEDDING_PROVIDER = "voyage", ... }

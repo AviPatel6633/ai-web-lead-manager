@@ -1,0 +1,4 @@
+# For notebooks/analysis.ipynb (step 8.8). Not needed to run the service.
+pandas>=2.2
+matplotlib>=3.9
+jupyterlab>=4.2

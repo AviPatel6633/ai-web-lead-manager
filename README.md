@@ -4,9 +4,13 @@ AI-powered lead qualification SaaS: a website chatbot that talks to visitors, qu
 
 ## Status
 
-**Phase 1 (local prototype) is done.** You can chat in the browser with an assistant that asks qualifying questions (what you need, budget, timeline, contact details). Replies come from Claude through the three services below. If a service is down or slow, the page shows a friendly message.
+**Built to the end of the roadmap on the `build/complete-product` branch** (Phases 2 to 12): website chat widget with streaming replies, lead extraction and scoring, knowledge base answers with citations, guardrails, businesses with sign-in and roles, dashboard with analytics and A/B tests, a team assistant with approval, MCP server, webhooks and HubSpot, cost and speed work, production setup (Docker, CI/CD, AWS Terraform, alerts, backups), a security pass, privacy controls and pilot guides.
 
-**Next (Phase 2):** chats are saved in PostgreSQL so a conversation can be resumed, long chats are trimmed or summarized to fit the model's memory, and tests run on every push.
+- **Run it on your PC:** [docs/PC-Run-Guide.md](docs/PC-Run-Guide.md) (works with no API key, on a built-in fake model).
+- **How it works:** [docs/Logic-and-Topics.md](docs/Logic-and-Topics.md).
+- **What was built, step by step:** [docs/Build-Progress.md](docs/Build-Progress.md).
+
+The setup steps below are from Phase 1; the PC run guide replaces them.
 
 ## Structure
 
@@ -16,7 +20,11 @@ apps/
   api/        Node.js + Express + TS      (core backend)
 services/
   ai/         Python + FastAPI            (LLM calls, later extraction and scoring)
-docs/         Roadmap, learning path, architecture notes
+deploy/       one-server production setup (Docker Compose, Caddy)
+infra/        AWS setup (Terraform)
+scripts/      deploy, backup and restore scripts
+loadtest/     k6 load test
+docs/         roadmap, design docs, guides
 ```
 
 Request flow: `web (5173) → api (4000) → ai (8000) → Claude`. Only `services/ai` holds the LLM API key; the browser never talks to Claude directly.

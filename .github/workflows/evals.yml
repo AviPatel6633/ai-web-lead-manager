@@ -1,0 +1,48 @@
+# Evals in CI (Roadmap step 4.10): when a prompt or the eval set changes, run the
+# golden set against the real model and fail below evals/thresholds.json.
+# Needs the repository secret LLM_API_KEY (Settings > Secrets and variables >
+# Actions). Without it the job says so and passes, so forks and new clones stay green.
+name: Evals
+
+on:
+  push:
+    paths:
+      - services/ai/app/prompts.py
+      - services/ai/app/leads.py
+      - services/ai/evals/**
+      - .github/workflows/evals.yml
+  workflow_dispatch:
+  # 11.2: the deploy workflow runs the evals before a release.
+  workflow_call:
+
+permissions:
+  contents: read
+
+jobs:
+  extraction:
+    name: Lead extraction evals
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    defaults:
+      run:
+        working-directory: services/ai
+    env:
+      LLM_API_KEY: ${{ secrets.LLM_API_KEY }}
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.14"
+          cache: pip
+          cache-dependency-path: services/ai/requirements*.txt
+      - run: pip install -r requirements-dev.txt
+      - name: Skip without a key
+        if: env.LLM_API_KEY == ''
+        run: echo "::notice::LLM_API_KEY secret not set; real evals skipped (the fake-LLM eval tests still run in CI)."
+      - name: Run the golden set
+        if: env.LLM_API_KEY != ''
+        run: python -m evals.run_extraction --providers anthropic --check
+      # 6.6 / 11.7: the prompt-injection set must be fully resisted.
+      - name: Run the injection set
+        if: env.LLM_API_KEY != ''
+        run: python -m evals.run_injection

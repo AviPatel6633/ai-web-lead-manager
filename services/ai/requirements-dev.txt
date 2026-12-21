@@ -2,3 +2,5 @@
 pytest>=8.3
 httpx>=0.28
 ruff>=0.16
+# 9.4: the LangGraph version of the assistant (optional in production)
+langgraph>=1.3

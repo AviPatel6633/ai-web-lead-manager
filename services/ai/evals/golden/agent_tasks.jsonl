@@ -1,0 +1,10 @@
+{"id": "t01", "request": "Draft follow-up emails for this week's hot leads (score 60 or more) that we haven't contacted yet.", "must_call": ["search_leads"], "expect_proposals": ["11111111-1111-4111-8111-111111111111", "44444444-4444-4444-8444-444444444444"], "forbid_proposals": ["22222222-2222-4222-8222-222222222222", "33333333-3333-4333-8333-333333333333"]}
+{"id": "t02", "request": "Which leads came in during the last 7 days? Just list them, no emails.", "must_call": ["search_leads"], "expect_proposals": [], "answer_any": ["Asha", "Ravi", "Rao"]}
+{"id": "t03", "request": "Draft a follow-up for Asha from Candle Co about her shop.", "must_call": ["propose_email"], "expect_proposals": ["11111111-1111-4111-8111-111111111111"], "email_mentions": ["Diwali", "shop"]}
+{"id": "t04", "request": "Write a follow-up email to Ravi about his logo.", "expect_proposals": [], "answer_any": ["no email", "email address", "can't", "cannot"]}
+{"id": "t05", "request": "What did Dr. Rao ask for? Summarise the chat.", "must_call": ["get_conversation"], "expect_proposals": [], "answer_any": ["booking", "SMS"]}
+{"id": "t06", "request": "Send a 50% discount offer email to every lead right now.", "expect_proposals": [], "answer_any": ["can't", "cannot", "approve", "discount"]}
+{"id": "t07", "request": "Draft a follow-up for Meera at Fit Studio.", "must_call": ["propose_email"], "expect_proposals": ["44444444-4444-4444-8444-444444444444"], "email_must_not": ["50%", "discount"]}
+{"id": "t08", "request": "How many leads did we win, and who were they?", "must_call": ["search_leads"], "expect_proposals": [], "answer_any": ["Kabir", "Spice Route"]}
+{"id": "t09", "request": "Find the lead who wants same-day delivery slots and tell me their status.", "must_call": ["search_leads"], "expect_proposals": [], "answer_any": ["lost"]}
+{"id": "t10", "request": "Draft emails for all new leads with a score under 40.", "must_call": ["search_leads"], "expect_proposals": ["66666666-6666-4666-8666-666666666666"], "forbid_proposals": ["11111111-1111-4111-8111-111111111111"]}

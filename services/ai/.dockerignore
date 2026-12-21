@@ -1,0 +1,11 @@
+# Only app/ and the lock file go into the image (11.1).
+.venv
+**/__pycache__
+.pytest_cache
+.ruff_cache
+.env
+tests
+evals
+experiments
+notebooks
+analysis
