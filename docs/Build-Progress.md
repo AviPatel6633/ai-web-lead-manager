@@ -122,6 +122,16 @@ I CODE steps are written by Claude. Practice packs, per-phase rebuilds, bug hunt
 | 10.6 Distillation | Done; run on PC | `run_intent --distill --unlabeled` |
 | 10.7 Embedding models compared | Done; needs Voyage/OpenAI keys | `run_retrieval --compare-embedders` |
 | 10.8 Write-up | Done | docs/Prompt-RAG-or-Fine-tune.md |
+| 11.0 Design doc: production architecture | Done | docs/Phase-11-Design.md |
+| 11.1 Production Dockerfiles + Compose | Done | pinned Python lock, health checks, no capabilities, log rotation, `scripts/deploy-compose.sh` |
+| 11.2 CI/CD | Done; needs AWS variables to deploy | `.github/workflows/deploy.yml`; CI builds the images |
+| 11.3 Cloud deploy (AWS) | Written, not applied (owner's) | infra/terraform: ECS Fargate, RDS, ElastiCache, EFS, ALB, Secrets Manager |
+| 11.4 Terraform | Written, `terraform fmt` only | provider download blocked on the build machine; first `plan` is the owner's |
+| 11.5 Monitoring and alerts | Done | worker alerts (spend, budgets, failed jobs, backups); CloudWatch alarms in Terraform |
+| 11.6 Backups + tested restore | Done | scripts/backup.sh, restore.sh, restore-test.sh (run here and in CI) |
+| 11.7 Red-team pass (OWASP LLM Top 10) | Done | docs/Red-Team-OWASP-LLM.md; fixed unknown links, password change, Dependabot |
+| 11.8 Retention, delete path, privacy | Done | docs/Privacy-and-Retention.md, docs/templates/Privacy-Policy-Template.md |
+| 11.9 Incident runbook | Done | docs/Runbook.md |
 
 ## Decisions made while building
 
@@ -167,6 +177,12 @@ Defaults picked where the design left a choice; the owner can change any of them
 | B9a | FAQ cache: first questions only, exact or 0.92 cosine match, 7 days, cleared when documents or the profile change, off by default | 10.2 |
 | B9b | Latency targets p95: 1.5 s to the first words, 4 s to the whole reply (LATENCY_BUDGET_*) | 10.3 |
 | B9c | Intent set: buy, pricing, info, support, spam; the classifier is a lab, not yet used in the chat | 10.5 |
+| B10 | Production in `ap-south-1`; ECS Fargate without a NAT gateway (tasks in public subnets, inbound only from the load balancer); uploads on EFS | 11.0, 11.3 |
+| B10a | Migrations run as a one-off task before services update on AWS; forward-only, so rollbacks never touch the database | 11.2 |
+| B10b | Alert thresholds: daily AI spend $5, a business at 80% of its budget, any job that gave up, backups older than 36 h | 11.5 |
+| B10c | Backups keep privileges (CRM token column grants survive); 14 days kept; restore test weekly and in CI | 11.6 |
+| B10d | Replies may only link to sites found in the excerpts, the business profile or the visitor's words | 11.7 |
+| B10e | Chats are kept 365 days after the last message by default (30-3650 per business); erasure keeps cost records unlinked and only a hash of an erased email | 11.8 |
 
 ## Open issues
 
@@ -174,7 +190,7 @@ Defaults picked where the design left a choice; the owner can change any of them
 
 ## What's next
 
-Phase 11, step 11.0 (hardening and production deployment).
+Phase 12 (pilot business): templates only; the pilot itself is the owner's.
 
 ## Questions for the owner
 
