@@ -190,14 +190,19 @@ Defaults picked where the design left a choice; the owner can change any of them
 | B10c | Backups keep privileges (CRM token column grants survive); 14 days kept; restore test weekly and in CI | 11.6 |
 | B10d | Replies may only link to sites found in the excerpts, the business profile or the visitor's words | 11.7 |
 | B10e | Chats are kept 365 days after the last message by default (30-3650 per business); erasure keeps cost records unlinked and only a hash of an erased email | 11.8 |
+| B11 | Dashboard answers are sent only after their transaction commits (`holdUntilCommit` in src/orgs/tenantRoute.ts). Before this, a save could reach the browser before COMMIT, so the next request sometimes read old data; that was the cause of the rare test failures under full-suite load | final check |
 
 ## Open issues
 
 - 10.4: in 2 of 10 load-test runs about 1% of chat turns failed with the AI service rejecting the history ("the last message must come from the user"); not reproduced since. apps/api now logs the full rejected request. Watch for it in the pilot.
 
+## Fixed in the final check
+
+- Rare dashboard test failures under load (leads-dashboard A/B test, privacy retention, webhooks list): the answer left before COMMIT. Fixed by B11, with tests/tenant-route.test.ts; the full API suite then passed 10 runs in a row.
+
 ## What's next
 
-The roadmap is built. Left: the PC run guide and the logic and topics doc, then the owner's review and the pilot.
+The roadmap is built, with the PC run guide (docs/PC-Run-Guide.md) and the logic and topics doc (docs/Logic-and-Topics.md). Left: the owner's run on a PC, review and merge, then the pilot.
 
 ## Questions for the owner
 

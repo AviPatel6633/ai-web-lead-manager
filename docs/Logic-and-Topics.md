@@ -112,7 +112,7 @@ Every step, with its status and commit, is in [Build-Progress.md](Build-Progress
 **Logic.**
 - **Sign-in.** Email and password hashed with scrypt; server-side sessions with the session token stored only as a SHA-256 hash, in an HttpOnly cookie.
 - **Tenant id everywhere.** Every business table has `org_id`; triggers fill it from the parent row so it cannot be forgotten.
-- **Row-level security.** The API runs tenant queries as the role `lm_tenant` inside `withTenant(orgId)`, which sets `app.org_id` for the transaction. Postgres policies only return and accept rows with that org id. Even a query with a missing `WHERE` cannot leak another business's rows. Tests prove org A cannot read or write org B.
+- **Row-level security.** The API runs tenant queries as the role `lm_tenant` inside `withTenant(orgId)`, which sets `app.org_id` for the transaction. Postgres policies only return and accept rows with that org id. Even a query with a missing `WHERE` cannot leak another business's rows. Tests prove org A cannot read or write org B. The answer to a dashboard request is held until the transaction commits, so the next request always sees what was just saved.
 - **Per-organization prompt.** The business profile (name, services, prices, tone) builds the system prompt.
 - **Budgets.** Monthly spend and message limits per organization; when reached the chat pauses with code `budget`.
 - **Roles and feature flags.** owner, admin, member, viewer; flags such as knowledge, attachments, agent, webhooks, crm, abTests, answerCache.

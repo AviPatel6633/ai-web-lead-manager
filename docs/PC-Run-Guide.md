@@ -175,7 +175,7 @@ cd apps\api; npm run typecheck; npm test; cd ..\..
 cd apps\web; npm run typecheck; npm test; npm run build; cd ..\..
 ```
 
-Expected on 21 Dec 2026: 225 Python tests, 230 API tests, 57 web tests, all passing. One test: `pytest tests/test_safety.py -k links`, `npx vitest run tests/db/privacy.test.ts`.
+Expected on 21 Dec 2026: 225 Python tests, 233 API tests, 57 web tests, all passing. One test: `pytest tests/test_safety.py -k links`, `npx vitest run tests/db/privacy.test.ts`.
 
 ## 9. Switch from the fake model to real keys
 
@@ -231,7 +231,7 @@ Not done on the build machine: building the Docker images (no Docker engine ther
 - The internal test chat at http://localhost:5173/ is for development (`DEV_CHAT=true`); production turns it off.
 - With `REDIS_URL` empty the job queue and rate limits use PostgreSQL and memory instead; both work on a PC.
 - Rate limits (20 messages a minute per visitor IP) apply to the widget on your PC too; you may hit them when testing fast.
-- One flaky test was seen once under full-suite load (`leads-dashboard.test.ts`, the A/B test) and passed on every rerun; and in 2 of 10 load-test runs about 1% of chat turns failed with a history error that was not reproduced again (docs/Build-Progress.md, Open issues). The API now logs the details if it happens.
+- In 2 of 10 load-test runs about 1% of chat turns failed with a history error that was not reproduced again (docs/Build-Progress.md, Open issues). The API now logs the details if it happens.
 
 ## 13. Troubleshooting
 

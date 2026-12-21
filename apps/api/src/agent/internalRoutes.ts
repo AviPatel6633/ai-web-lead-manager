@@ -7,6 +7,7 @@ import { likePattern } from "../db/like.js";
 import type { Pool, PoolClient } from "../db/pool.js";
 import { withTenant } from "../db/tenant.js";
 import { internalOnly } from "../http/internalAuth.js";
+import { holdUntilCommit } from "../orgs/tenantRoute.js";
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const STATUSES = ["new", "contacted", "won", "lost"];
@@ -23,9 +24,12 @@ export function agentInternalRouter({ config, db }: { config: Config; db: Pool }
       res.status(422).json({ detail: "x-org-id must be an organization id" });
       return;
     }
+    const answer = holdUntilCommit(res);
     try {
       await withTenant(db, orgId, (client) => handler(req, res, client));
+      answer.release();
     } catch (err) {
+      answer.drop();
       console.error("Agent tool failed:", err);
       if (!res.headersSent) res.status(503).json({ detail: "Database unavailable" });
     }
