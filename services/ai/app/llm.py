@@ -24,6 +24,9 @@ PRICES_PER_MTOK = {
     "voyage-3.5": {"input": 0.06, "output": 0.0},
     "rerank-2.5": {"input": 0.05, "output": 0.0},
     "text-embedding-3-small": {"input": 0.02, "output": 0.0},
+    # 10.7 comparison; check the providers' price pages before relying on these.
+    "voyage-3.5-lite": {"input": 0.02, "output": 0.0},
+    "text-embedding-3-large": {"input": 0.13, "output": 0.0},
     "hashed-bag-of-words": {"input": 0.0, "output": 0.0},
     "fake-model": {"input": 0.0, "output": 0.0},
 }

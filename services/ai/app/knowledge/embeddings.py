@@ -112,16 +112,18 @@ class OpenAIEmbedder:
         )
 
 
-def get_embedder() -> Embedder:
-    provider = settings.embedding_provider
+def get_embedder(provider: str | None = None, model: str | None = None) -> Embedder:
+    """The configured embedder, or another one by name (10.7 compares them)."""
+    if provider is None:
+        provider, model = settings.embedding_provider, settings.embedding_model or None
     if provider == "voyage":
         if not settings.voyage_api_key:
             raise LLMNotConfiguredError("EMBEDDING_PROVIDER=voyage needs VOYAGE_API_KEY")
-        return VoyageEmbedder(settings.voyage_api_key, settings.embedding_model or "voyage-3.5")
+        return VoyageEmbedder(settings.voyage_api_key, model or "voyage-3.5")
     if provider == "openai":
         if not settings.openai_api_key:
             raise LLMNotConfiguredError("EMBEDDING_PROVIDER=openai needs OPENAI_API_KEY")
-        return OpenAIEmbedder(settings.openai_api_key, settings.embedding_model or "text-embedding-3-small")
+        return OpenAIEmbedder(settings.openai_api_key, model or "text-embedding-3-small")
     if provider != "fake":
         raise LLMNotConfiguredError(f"unknown EMBEDDING_PROVIDER {provider!r}")
     return FakeEmbedder()

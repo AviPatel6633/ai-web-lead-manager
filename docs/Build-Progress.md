@@ -112,6 +112,16 @@ I CODE steps are written by Claude. Practice packs, per-phase rebuilds, bug hunt
 | 9.7 Webhooks | Done | lead.created, signed, retried, SSRF guard |
 | 9.8 HubSpot via OAuth | Done; connect on PC with a HubSpot developer account | encrypted tokens, contact sync |
 | 9.9 Phase 9 demo | Skipped (owner records demos) | |
+| 10.0 Design doc: cost targets | Done | docs/Phase-10-Design.md |
+| (10) Fake LLM provider | Done | `LLM_PROVIDERS=fake`: the product runs with no key (PC try-outs, load test) |
+| 10.1 Prompt caching, measured | Done; `--live` on PC | `python -m experiments.caching`; Usage page shows the cached share |
+| 10.2 FAQ answer cache | Done | answer_cache, `answerCache` feature flag (off by default) |
+| 10.3 Latency budget | Done | messages.first_token_ms / response_ms, /app/latency, Usage page |
+| 10.4 Load test | Done; one open issue | loadtest/chat.js (k6); see Phase-10-Design.md |
+| 10.5 Intent classifier: prompt vs LoRA | Done; LLM and Colab runs on PC | app/intent.py, evals/run_intent.py, notebooks/intent_lora.ipynb |
+| 10.6 Distillation | Done; run on PC | `run_intent --distill --unlabeled` |
+| 10.7 Embedding models compared | Done; needs Voyage/OpenAI keys | `run_retrieval --compare-embedders` |
+| 10.8 Write-up | Done | docs/Prompt-RAG-or-Fine-tune.md |
 
 ## Decisions made while building
 
@@ -153,10 +163,18 @@ Defaults picked where the design left a choice; the owner can change any of them
 | B8a | The assistant only proposes emails; a member approves each; EMAIL_PROVIDER=log by default | 9.3 |
 | B8b | Webhooks and HubSpot fire on lead creation only (not on every re-extraction) | 9.7, 9.8 |
 | B8c | The MCP server is read-only and runs over stdio per organization | 9.5 |
+| B9 | Prompt caching on Claude for chat and agent calls only; document excerpts ride on the newest visitor message so the history stays cacheable (same prompt text, so the prompt version stays chat@v3) | 10.1 |
+| B9a | FAQ cache: first questions only, exact or 0.92 cosine match, 7 days, cleared when documents or the profile change, off by default | 10.2 |
+| B9b | Latency targets p95: 1.5 s to the first words, 4 s to the whole reply (LATENCY_BUDGET_*) | 10.3 |
+| B9c | Intent set: buy, pricing, info, support, spam; the classifier is a lab, not yet used in the chat | 10.5 |
+
+## Open issues
+
+- 10.4: in 2 of 10 load-test runs about 1% of chat turns failed with the AI service rejecting the history ("the last message must come from the user"); not reproduced since. apps/api now logs the full rejected request. Watch for it in the pilot.
 
 ## What's next
 
-Phase 10, step 10.0 (cost, performance and the model lab).
+Phase 11, step 11.0 (hardening and production deployment).
 
 ## Questions for the owner
 

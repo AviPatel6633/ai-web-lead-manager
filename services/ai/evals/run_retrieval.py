@@ -3,6 +3,7 @@
     cd services/ai
     python -m evals.run_retrieval                    # every chunking strategy, EMBEDDING_PROVIDER from .env
     python -m evals.run_retrieval --faithfulness     # also answer each question and judge it (needs a key)
+    python -m evals.run_retrieval --compare-embedders   # 10.7: every embedding model with a key set
 
 Prints recall@1, recall@5 and MRR per chunking strategy: a question counts as
 found when a chunk from its expected document section comes back. The search
@@ -61,8 +62,11 @@ class Index:
         vectors, _ = await embed_batched(embedder, [c.content for _, c in entries], "document")
         return cls(entries, vectors, embedder)
 
-    async def search(self, query: str, k: int = 5) -> list[tuple[str, Chunk]]:
+    async def search(self, query: str, k: int = 5, vector_only: bool = False) -> list[tuple[str, Chunk]]:
         qv, _ = await self.embedder.embed([query], "query")
+        if vector_only:
+            # 10.7: the embedding model alone, without keywords or rerank to rescue it.
+            return [self.entries[i] for i, _ in top_k(qv[0], self.vectors, k)]
         by_vector = [str(i) for i, _ in top_k(qv[0], self.vectors, 20)]
         by_keyword = [str(i) for i in keyword_rank(query, [c for _, c in self.entries], 20)]
         fused = [int(i) for i, _ in reciprocal_rank_fusion([by_vector, by_keyword])][:20]
@@ -80,12 +84,12 @@ def hit(question: dict, result: tuple[str, Chunk]) -> bool:
     return question["heading"].lower() in c.content.lower()
 
 
-async def evaluate(strategy: str, embedder: Embedder, k: int = 5, size: int = 300) -> dict:
+async def evaluate(strategy: str, embedder: Embedder, k: int = 5, size: int = 300, vector_only: bool = False) -> dict:
     index = await Index.build(strategy, embedder, size)
     questions = load_questions()
     r1 = rk = mrr = 0.0
     for q in questions:
-        results = await index.search(q["q"], k)
+        results = await index.search(q["q"], k, vector_only)
         ranks = [n for n, res in enumerate(results, start=1) if hit(q, res)]
         if ranks:
             rk += 1
@@ -136,12 +140,68 @@ async def faithfulness(strategy: str, embedder: Embedder) -> float:
     return ok / len(questions)
 
 
+# 10.7: the embedding models compared. A model whose key is missing is skipped.
+EMBEDDERS = [
+    ("fake", "hashed-bag-of-words"),
+    ("voyage", "voyage-3.5"),
+    ("voyage", "voyage-3.5-lite"),
+    ("openai", "text-embedding-3-small"),
+    ("openai", "text-embedding-3-large"),
+]
+
+
+async def compare_embedders(k: int, size: int, strategy: str = "heading") -> list[dict]:
+    import time
+
+    from app.llm import LLMNotConfiguredError
+
+    rows = []
+    for provider, model in EMBEDDERS:
+        try:
+            embedder = get_embedder(provider, model)
+        except LLMNotConfiguredError as exc:
+            rows.append({"model": model, "skipped": str(exc)})
+            continue
+        start = time.perf_counter()
+        texts = [c.content for _, doc in load_docs() for c in chunk(doc, strategy, size)]
+        _, usages = await embed_batched(embedder, texts, "document")
+        index_s = time.perf_counter() - start
+        alone = await evaluate(strategy, embedder, k, size, vector_only=True)
+        hybrid = await evaluate(strategy, embedder, k, size)
+        tokens = sum(u.input_tokens for u in usages)
+        cost = sum(u.cost_usd for u in usages)
+        rows.append({
+            "model": model, "alone": alone, "hybrid": hybrid, "index_s": index_s,
+            # what embedding 1M tokens of documents costs with this model
+            "cost_per_mtok": cost / tokens * 1_000_000 if tokens else 0.0,
+        })
+    return rows
+
+
+def print_comparison(rows: list[dict], k: int) -> None:
+    print(f"| model | recall@{k} alone | MRR alone | recall@{k} hybrid | MRR hybrid | $ per 1M tokens | time to index |")
+    print("|---|---|---|---|---|---|---|")
+    for r in rows:
+        if "skipped" in r:
+            print(f"| {r['model']} | skipped: {r['skipped']} | | | | | |")
+            continue
+        a, h = r["alone"], r["hybrid"]
+        print(
+            f"| {r['model']} | {a[f'recall@{k}']:.0%} | {a['mrr']:.2f} | {h[f'recall@{k}']:.0%} | {h['mrr']:.2f} "
+            f"| ${r['cost_per_mtok']:.3f} | {r['index_s']:.1f} s |"
+        )
+
+
 def main() -> None:
     parser = argparse.ArgumentParser()
+    parser.add_argument("--compare-embedders", action="store_true", help="10.7: compare embedding models")
     parser.add_argument("--faithfulness", action="store_true")
     parser.add_argument("--k", type=int, default=5)
     parser.add_argument("--size", type=int, default=300, help="chunk size in characters (the sample docs are short)")
     args = parser.parse_args()
+    if args.compare_embedders:
+        print_comparison(asyncio.run(compare_embedders(args.k, args.size)), args.k)
+        return
     embedder = get_embedder()
     print(f"Embeddings: {settings.embedding_provider} · rerank: {settings.rerank_provider}\n")
     print(f"| strategy | chunks | recall@1 | recall@{args.k} | MRR |\n|---|---|---|---|---|")

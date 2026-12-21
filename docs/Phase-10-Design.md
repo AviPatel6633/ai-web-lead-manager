@@ -111,15 +111,20 @@ Results on the build machine, everything on one computer, `LLM_PROVIDERS=fake` (
 | Visitors | Turns | Chat turn p95 | Config p95 | Failed |
 |---:|---:|---:|---:|---:|
 | 50 | about 1,950 | 0.50 s | 3 ms | 1.0% in the first run, 0% in a second |
-| 100 | about 3,200 per run, 6 runs | 0.50 s | 3 ms | 0.9% in one run, 0% in five |
+| 100 | about 3,200 per run, 8 runs | 0.50 s | 3 ms | 0.9% in one run, 0% in seven |
 
 What it shows:
 
 - apps/api and the database add almost nothing: the p95 is the fake model's own time. With a real model the turn time is the model's time, so the targets depend on the model chosen (10.3).
-- In 2 of 8 runs about 1% of turns failed: the AI service rejected the history apps/api sent ("the last message must come from the user"). The saved messages of those chats are in the right order, and 150 parallel chats from a separate script, plus 6 more k6 runs, did not show it again. apps/api now logs the full rejected request whenever the AI service answers 4xx, so the next time it happens the cause will be in the log. Until then, treat it as an open issue to watch in the pilot.
+- In 2 of 10 runs about 1% of turns failed: the AI service rejected the history apps/api sent ("the last message must come from the user"). The saved messages of those chats are in the right order, and 150 parallel chats from a separate script, plus 7 more k6 runs, did not show it again. apps/api now logs the full rejected request whenever the AI service answers 4xx, so the next time it happens the cause will be in the log. Until then, treat it as an open issue to watch in the pilot.
 - Before a pilot, run it once on the real model with 10 to 20 visitors for 2 minutes: that measures the provider's rate limits and real p95, at a cost of a few cents.
 
-## What is next in this phase
+## 10.5 to 10.7 Model lab
 
-- 10.5 to 10.7 model lab: intent classifier (prompt vs a small fine-tuned model), distillation, embedding models compared.
-- 10.8 write-up: when to prompt, use documents or fine-tune.
+- **Intent (10.5):** `app/intent.py` sorts a first message into buy, pricing, info, support or spam, with an LLM prompt or a small trained model. `python -m evals.run_intent` compares them on `evals/golden/intent.jsonl` (75 to train, 50 to test). The free Naive Bayes baseline gets 48% on 75 examples: too little data for a word-count model. `notebooks/intent_lora.ipynb` fine-tunes a multilingual DistilBERT with LoRA on Colab and writes predictions the runner reads.
+- **Distillation (10.6):** `run_intent --distill --unlabeled first_messages.txt` has the LLM label real first messages once, and trains the small model only on those labels. The test set is never used for training.
+- **Embedding models (10.7):** `python -m evals.run_retrieval --compare-embedders` runs every model with a key set (word-hash fake, voyage-3.5, voyage-3.5-lite, text-embedding-3-small and -large) and prints recall@5 and MRR for the model alone and inside the full hybrid search, with cost and indexing time. The sample documents are short and easy (the fake gets 95% recall@5 alone), so compare on a business's real documents before choosing.
+
+## 10.8
+
+[When to prompt, use the documents or fine-tune](Prompt-RAG-or-Fine-tune.md).
