@@ -24,3 +24,4 @@ coverage/
 
 # Uploaded knowledge-base files (apps/api, Phase 5)
 uploads/
+dump.rdb
