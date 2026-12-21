@@ -20,7 +20,8 @@
     "create-admin": "tsx src/create-admin.ts",
     "export-feedback": "tsx src/export-feedback.ts",
     "export-csv": "tsx src/export-csv.ts",
-    "mcp": "tsx src/mcp-main.ts"
+    "mcp": "tsx src/mcp-main.ts",
+    "weekly-report": "tsx src/weekly-report.ts"
   },
   "dependencies": {
     "@modelcontextprotocol/sdk": "^1.32.3",

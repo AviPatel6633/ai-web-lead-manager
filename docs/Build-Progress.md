@@ -132,6 +132,13 @@ I CODE steps are written by Claude. Practice packs, per-phase rebuilds, bug hunt
 | 11.7 Red-team pass (OWASP LLM Top 10) | Done | docs/Red-Team-OWASP-LLM.md; fixed unknown links, password change, Dependabot |
 | 11.8 Retention, delete path, privacy | Done | docs/Privacy-and-Retention.md, docs/templates/Privacy-Policy-Template.md |
 | 11.9 Incident runbook | Done | docs/Runbook.md |
+| 12.1 Discovery call | Owner's | docs/pilot/Discovery-Call-Guide.md |
+| 12.2 Scoping doc | Owner's | docs/pilot/Scoping-Template.md |
+| 12.3 Onboard and tailor | Owner's, with the dashboard | docs/pilot/Onboarding-Checklist.md |
+| 12.4 Website and CRM integration | Built; done with the business | docs/pilot/Website-and-CRM-Integration.md |
+| 12.5 Debug an issue in their code | Owner's, when it happens | docs/Runbook.md for this product's side |
+| 12.6 Weekly report | Built | `npm run weekly-report -- <slug>`, docs/pilot/Weekly-Report.md |
+| 12.7 Case study and demo | Owner's, after the pilot | docs/pilot/Case-Study-Template.md |
 
 ## Decisions made while building
 
@@ -190,7 +197,7 @@ Defaults picked where the design left a choice; the owner can change any of them
 
 ## What's next
 
-Phase 12 (pilot business): templates only; the pilot itself is the owner's.
+The roadmap is built. Left: the PC run guide and the logic and topics doc, then the owner's review and the pilot.
 
 ## Questions for the owner
 
