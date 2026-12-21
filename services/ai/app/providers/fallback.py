@@ -10,7 +10,7 @@ import time
 from collections.abc import AsyncIterator, Callable
 
 from app.config import settings
-from app.llm import LLMClient, LLMError, LLMResult, StreamEvent, TextDelta
+from app.llm import LLMClient, LLMError, LLMResult, StreamEvent, StructuredResult, TextDelta
 from app.schemas import ChatMessage
 
 logger = logging.getLogger(__name__)
@@ -90,6 +90,29 @@ class FallbackClient:
             try:
                 result = await client.generate(system, messages, task=task, max_tokens=max_tokens)
             except LLMError as exc:  # LLMTimeoutError is a child of LLMError
+                breaker.failure()
+                logger.warning("Provider %s failed for task %s: %s", breaker.name, task, exc)
+                last = exc
+                continue
+            breaker.success()
+            return result
+        raise last or LLMError("no provider available")
+
+    async def generate_structured(
+        self,
+        system: str,
+        messages: list[ChatMessage],
+        tool: dict,
+        task: str,
+        max_tokens: int | None = None,
+    ) -> StructuredResult:
+        last: Exception | None = None
+        for client, breaker in self._candidates():
+            try:
+                result = await client.generate_structured(
+                    system, messages, tool=tool, task=task, max_tokens=max_tokens
+                )
+            except LLMError as exc:
                 breaker.failure()
                 logger.warning("Provider %s failed for task %s: %s", breaker.name, task, exc)
                 last = exc

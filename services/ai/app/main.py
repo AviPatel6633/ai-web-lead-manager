@@ -19,7 +19,16 @@ from app.llm import (
     get_llm_client,
     stream_or_generate,
 )
-from app.schemas import ChatRequest, ChatResponse, LLMUsage, SummaryUpdate
+from app.leads import build_lead
+from app.prompts import PROMPT_VERSIONS
+from app.schemas import (
+    ChatRequest,
+    ChatResponse,
+    ExtractRequest,
+    ExtractResponse,
+    LLMUsage,
+    SummaryUpdate,
+)
 from app.summary import summarize, system_prompt_with_summary
 
 # Uvicorn only sets up its own loggers; this gives our app.* loggers output too.
@@ -85,7 +94,7 @@ async def prepare_chat(request: ChatRequest, llm: LLMClient) -> PreparedChat:
             logger.warning("Summary call failed, answering without a new summary: %s", exc)
             result = None
         if result is not None:
-            usage.append(result.usage)
+            usage.append(result.usage.model_copy(update={"prompt_version": PROMPT_VERSIONS["summary"]}))
             summary = result.text
             summary_update = SummaryUpdate(text=result.text, covers=len(fitted.dropped))
 
@@ -99,8 +108,12 @@ async def chat(
 ) -> ChatResponse:
     prepared = await prepare_chat(request, llm)
     reply = await llm.generate(prepared.system, prepared.messages, task="chat")
-    prepared.usage.append(reply.usage)
+    prepared.usage.append(chat_usage(reply.usage))
     return ChatResponse(reply=reply.text, usage=prepared.usage, summary=prepared.summary_update)
+
+
+def chat_usage(usage: LLMUsage) -> LLMUsage:
+    return usage.model_copy(update={"prompt_version": PROMPT_VERSIONS["chat"]})
 
 
 def sse(event: str, data: dict) -> str:
@@ -136,7 +149,7 @@ async def chat_stream(
                 elif isinstance(event, TextDelta):
                     yield sse("delta", {"text": event.text})
                 elif isinstance(event, LLMResult):
-                    prepared.usage.append(event.usage)
+                    prepared.usage.append(chat_usage(event.usage))
                     done = ChatResponse(
                         reply=event.text, usage=prepared.usage, summary=prepared.summary_update
                     )
@@ -149,3 +162,13 @@ async def chat_stream(
         media_type="text/event-stream",
         headers={"Cache-Control": "no-cache", "X-Accel-Buffering": "no"},
     )
+
+
+@app.post("/leads/extract")
+async def extract_lead(
+    request: ExtractRequest,
+    llm: Annotated[LLMClient, Depends(get_llm_client)],
+) -> ExtractResponse:
+    """Phase 4: a conversation in, a structured and scored lead out (4.2-4.5)."""
+    lead, usage = await build_lead(llm, request.summary, request.messages)
+    return ExtractResponse(lead=lead, usage=usage)

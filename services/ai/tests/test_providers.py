@@ -196,3 +196,55 @@ def test_stream_does_not_fall_back_after_a_token_was_sent(breaker_settings):
     with pytest.raises(LLMError):
         collect(FallbackClient([a, b]))
     assert b.calls == 0
+
+
+# --- structured output (4.2) ---
+
+TOOL = {"name": "save_lead", "description": "d", "input_schema": {"type": "object"}}
+
+
+def test_claude_structured_forces_the_tool_and_returns_its_input():
+    from app.llm import ClaudeClient
+
+    class Msgs:
+        async def create(self, **request):
+            self.request = request
+            return SimpleNamespace(
+                stop_reason="tool_use",
+                content=[SimpleNamespace(type="tool_use", name="save_lead", input={"name": "Asha"})],
+                usage=SimpleNamespace(input_tokens=50, output_tokens=10),
+            )
+
+    msgs = Msgs()
+    client = ClaudeClient(api_key="k", max_tokens=100, timeout=1, max_attempts=1)
+    client._client = SimpleNamespace(beta=SimpleNamespace(messages=msgs))
+    result = asyncio.run(client.generate_structured("s", HI, tool=TOOL, task="extraction"))
+    assert result.data == {"name": "Asha"}
+    assert msgs.request["tool_choice"] == {"type": "tool", "name": "save_lead"}
+    assert result.usage.task == "extraction"
+
+
+def test_openai_structured_parses_the_function_arguments():
+    class Completions:
+        async def create(self, **request):
+            self.request = request
+            call = SimpleNamespace(function=SimpleNamespace(arguments='{"name": "Asha"}'))
+            return SimpleNamespace(
+                choices=[SimpleNamespace(message=SimpleNamespace(tool_calls=[call]))],
+                usage=SimpleNamespace(prompt_tokens=5, completion_tokens=3),
+            )
+
+    comp = Completions()
+    result = asyncio.run(compat("openai", comp).generate_structured("s", HI, tool=TOOL, task="extraction"))
+    assert result.data == {"name": "Asha"}
+    assert comp.request["tool_choice"]["function"]["name"] == "save_lead"
+
+
+def test_openai_bad_json_is_an_llm_error():
+    class Completions:
+        async def create(self, **request):
+            call = SimpleNamespace(function=SimpleNamespace(arguments="{not json"))
+            return SimpleNamespace(choices=[SimpleNamespace(message=SimpleNamespace(tool_calls=[call]))], usage=None)
+
+    with pytest.raises(LLMError, match="invalid JSON"):
+        asyncio.run(compat("openai", Completions()).generate_structured("s", HI, tool=TOOL, task="extraction"))

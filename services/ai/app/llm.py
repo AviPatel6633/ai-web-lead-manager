@@ -80,6 +80,14 @@ class LLMResult:
 
 
 @dataclass(frozen=True)
+class StructuredResult:
+    """A forced tool call's input (4.2): structured output, plus the call's usage."""
+
+    data: dict
+    usage: LLMUsage
+
+
+@dataclass(frozen=True)
 class StreamStart:
     """First event of a stream: who answers, and what the input cost (Phase 3, S4)."""
 
@@ -110,6 +118,15 @@ class LLMClient(Protocol):
     def stream(
         self, system: str, messages: list[ChatMessage], task: str, max_tokens: int | None = None
     ) -> AsyncIterator[StreamEvent]: ...
+
+    async def generate_structured(
+        self,
+        system: str,
+        messages: list[ChatMessage],
+        tool: dict,
+        task: str,
+        max_tokens: int | None = None,
+    ) -> StructuredResult: ...
 
 
 def stream_start(provider: str, model: str, input_tokens: int | None) -> StreamStart:
@@ -285,6 +302,37 @@ class ClaudeClient:
             started=start,
         )
         return LLMResult(text=reply_text(response), usage=usage)
+
+    async def generate_structured(
+        self,
+        system: str,
+        messages: list[ChatMessage],
+        tool: dict,
+        task: str,
+        max_tokens: int | None = None,
+    ) -> StructuredResult:
+        """One call that must answer by filling `tool` (4.2): structured output."""
+        model = model_for_task(task, self.provider)
+        request = self._request(system, messages, model, max_tokens)
+        request["tools"] = [tool]
+        request["tool_choice"] = {"type": "tool", "name": tool["name"]}
+        start = time.perf_counter()
+        try:
+            response = await self._create_with_retries(task=task, **request)
+        except anthropic.APIError as exc:
+            raise claude_error(exc) from exc
+        usage = make_usage(
+            provider=self.provider,
+            task=task,
+            model=model,
+            input_tokens=response.usage.input_tokens,
+            output_tokens=response.usage.output_tokens,
+            started=start,
+        )
+        for block in response.content:
+            if block.type == "tool_use" and block.name == tool["name"]:
+                return StructuredResult(data=dict(block.input), usage=usage)
+        raise LLMError(f"Claude did not fill the {tool['name']} tool (stop_reason={response.stop_reason})")
 
     async def stream(
         self, system: str, messages: list[ChatMessage], task: str, max_tokens: int | None = None

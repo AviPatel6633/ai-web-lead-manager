@@ -4,6 +4,7 @@ Ollama serves an OpenAI-compatible API on http://localhost:11434/v1, so one
 client covers both; only the base URL, key and model map differ.
 """
 
+import json
 import time
 from collections.abc import AsyncIterator
 
@@ -16,6 +17,7 @@ from app.llm import (
     LLMResult,
     LLMTimeoutError,
     StreamEvent,
+    StructuredResult,
     TextDelta,
     make_usage,
     model_for_task,
@@ -94,6 +96,49 @@ class OpenAICompatClient:
             started=start,
         )
         return LLMResult(text=text, usage=usage)
+
+    async def generate_structured(
+        self,
+        system: str,
+        messages: list[ChatMessage],
+        tool: dict,
+        task: str,
+        max_tokens: int | None = None,
+    ) -> StructuredResult:
+        model = model_for_task(task, self.provider)
+        start = time.perf_counter()
+        function = {
+            "name": tool["name"],
+            "description": tool.get("description", ""),
+            "parameters": tool["input_schema"],
+        }
+        try:
+            response = await self._client.chat.completions.create(
+                model=model,
+                messages=to_openai_messages(system, messages),
+                tools=[{"type": "function", "function": function}],
+                tool_choice={"type": "function", "function": {"name": tool["name"]}},
+                **self._limit(max_tokens),
+            )
+        except openai.APIError as exc:
+            raise openai_error(self.provider, exc) from exc
+        usage = make_usage(
+            provider=self.provider,
+            task=task,
+            model=model,
+            input_tokens=response.usage.prompt_tokens if response.usage else 0,
+            output_tokens=response.usage.completion_tokens if response.usage else 0,
+            started=start,
+        )
+        calls = response.choices[0].message.tool_calls if response.choices else None
+        if not calls:
+            raise LLMError(f"{self.provider} did not fill the {tool['name']} tool")
+        try:
+            data = json.loads(calls[0].function.arguments)
+        except json.JSONDecodeError as exc:
+            # Bad JSON is worth one more try (4.3), so it is an LLMError, not a crash.
+            raise LLMError(f"{self.provider} returned invalid JSON: {exc}") from exc
+        return StructuredResult(data=data, usage=usage)
 
     async def stream(
         self, system: str, messages: list[ChatMessage], task: str, max_tokens: int | None = None
