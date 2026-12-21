@@ -82,6 +82,17 @@ jobs:
       # Proves the migrations run on an empty database, with the real command.
       - run: npm run migrate
       - run: npm test
+      # 11.6: back up the test database and prove the backup restores (the
+      # client must match the server's major version, so install pg 18 tools).
+      - name: Backup and restore test
+        working-directory: .
+        run: |
+          sudo apt-get install -y -qq postgresql-common
+          sudo /usr/share/postgresql-common/pgdg/apt.postgresql.org.sh -y
+          sudo apt-get install -y -qq postgresql-client-18
+          export PATH="/usr/lib/postgresql/18/bin:$PATH"
+          scripts/backup.sh /tmp/backups
+          scripts/restore-test.sh /tmp/backups --compare
 
   web:
     name: apps/web (typecheck + tests + build)

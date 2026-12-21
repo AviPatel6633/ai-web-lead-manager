@@ -94,3 +94,22 @@ describe("alerts (11.5)", () => {
     log.mockRestore();
   });
 });
+
+describe("backup status (11.6)", () => {
+  it("alerts when the backup is missing, old or failed", async () => {
+    const { backupProblem } = await import("../../src/monitoring/alerts.js");
+    const { mkdtemp, writeFile } = await import("node:fs/promises");
+    const { join } = await import("node:path");
+    const { tmpdir } = await import("node:os");
+    const dir = await mkdtemp(join(tmpdir(), "backup-"));
+    const file = join(dir, "status.json");
+    expect(await backupProblem("", NOW)).toBeNull();
+    expect(await backupProblem(file, NOW)).toContain("No backup status");
+    await writeFile(file, JSON.stringify({ time: "2026-12-21T02:00:00Z", ok: true }));
+    expect(await backupProblem(file, NOW)).toBeNull();
+    await writeFile(file, JSON.stringify({ time: "2026-12-21T02:00:00Z", ok: false }));
+    expect(await backupProblem(file, NOW)).toContain("failed");
+    await writeFile(file, JSON.stringify({ time: "2026-12-19T02:00:00Z", ok: true }));
+    expect(await backupProblem(file, NOW)).toContain("more than 36 hours ago");
+  });
+});

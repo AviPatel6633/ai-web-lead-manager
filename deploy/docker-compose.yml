@@ -127,6 +127,29 @@ services:
       resources:
         limits: { memory: 512m }
 
+  # 11.6: a backup every night and a restore test every Sunday, into ./backups
+  # (copy that folder off the server: BACKUP_S3_URI, or your own sync).
+  backup:
+    image: pgvector/pgvector:pg18
+    profiles: [backup]
+    restart: unless-stopped
+    logging: *logging
+    entrypoint: ["/scripts/backup-loop.sh"]
+    depends_on:
+      postgres:
+        condition: service_healthy
+    environment:
+      DATABASE_URL: postgres://leadmanager:${POSTGRES_PASSWORD}@postgres:5432/leadmanager
+      UPLOAD_DIR: /data/uploads
+      MIGRATIONS_DIR: /migrations
+      BACKUP_KEEP_DAYS: ${BACKUP_KEEP_DAYS:-14}
+      BACKUP_S3_URI: ${BACKUP_S3_URI:-}
+    volumes:
+      - ../scripts:/scripts:ro
+      - ../apps/api/migrations:/migrations:ro
+      - ./backups:/backups
+      - uploads:/data/uploads:ro
+
   worker:
     <<: *hardened
     # Same image as api (cached, so the second build is instant), another command.
@@ -137,12 +160,15 @@ services:
     command: ["node", "dist/worker-main.js"]
     volumes:
       - uploads:/data/uploads
+      # 11.6: the worker alerts when the nightly backup stops or fails.
+      - ./backups:/backups:ro
     depends_on:
       api:
         condition: service_healthy
     environment:
       <<: *api_env
       OTEL_SERVICE_NAME: lead-worker
+      BACKUP_STATUS_FILE: ${BACKUP_STATUS_FILE:-}
     deploy:
       resources:
         limits: { memory: 512m }

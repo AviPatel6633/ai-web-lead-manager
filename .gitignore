@@ -31,3 +31,4 @@ services/ai/evals/golden/feedback*.jsonl
 
 # CSV exports for the analysis notebook (8.8)
 services/ai/notebooks/data/
+deploy/backups/

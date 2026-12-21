@@ -2,8 +2,10 @@
 // - today's AI spend (all businesses, UTC day) passed DAILY_SPEND_ALERT_USD
 // - a business passed 80% of its monthly AI budget
 // - background jobs gave up in the last hour (failed for good)
+// - the nightly backup failed or stopped (one-server setup, BACKUP_STATUS_FILE)
 // Each alert is logged as a line starting with "ALERT" (CloudWatch turns those
 // into an alarm, monitoring.tf) and emailed to ALERT_EMAIL, once per day or hour.
+import { readFile } from "node:fs/promises";
 import type { Config } from "../config.js";
 import type { Pool } from "../db/pool.js";
 import { emailSender, type EmailSender } from "../email/sender.js";
@@ -83,7 +85,27 @@ export async function findAlerts(db: Pool, config: Config, now: Date): Promise<A
       message: `Background jobs gave up in the last hour: ${list}. Their last error is in the jobs table (last_error).`,
     });
   }
+  const backup = await backupProblem(config.backupStatusFile, now);
+  if (backup) alerts.push({ kind: "backup", key: day, message: backup });
   return alerts;
+}
+
+// 11.6: what is wrong with the backups, or null. The backup service writes
+// {"time": ..., "ok": true|false} after every run (scripts/backup-loop.sh).
+export async function backupProblem(statusFile: string | undefined, now: Date): Promise<string | null> {
+  if (!statusFile) return null;
+  let status: { time?: string; ok?: boolean };
+  try {
+    status = JSON.parse(await readFile(statusFile, "utf8"));
+  } catch {
+    return `No backup status at ${statusFile}: is the backup service running (docker compose --profile backup up -d)?`;
+  }
+  const at = Date.parse(status.time ?? "");
+  if (!Number.isFinite(at) || now.getTime() - at > 36 * 3600_000) {
+    return `The last backup ran at ${status.time ?? "an unknown time"}, more than 36 hours ago.`;
+  }
+  if (status.ok !== true) return `The backup or restore test at ${status.time} failed: see docker compose logs backup.`;
+  return null;
 }
 
 // Logs and emails each alert that was not sent before. Returns the ones sent now.
