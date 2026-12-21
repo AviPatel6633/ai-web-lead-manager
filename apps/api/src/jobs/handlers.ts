@@ -9,6 +9,8 @@ import { readFile } from "node:fs/promises";
 import { getDocument, replaceChunks, setDocumentStatus } from "../knowledge/repository.js";
 import type { Job } from "./queue.js";
 import { queueOf, type JobQueue } from "./jobQueue.js";
+import { deliverWebhook } from "../webhooks/deliver.js";
+import { afterLeadCreated } from "../leads/events.js";
 
 export interface JobDeps {
   config: Config;
@@ -39,10 +41,13 @@ async function extractLead(deps: JobDeps, conversationId: string): Promise<void>
   const lead = parseExtractedLead(body?.lead);
   if (!lead || !Array.isArray(body?.usage)) throw new Error("AI service returned an invalid lead");
   const lastId = messages.at(-1)?.id ?? null;
-  await withTransaction(deps.db, async (client) => {
-    await upsertLead(client, conversationId, lead, lastId);
+  const saved = await withTransaction(deps.db, async (client) => {
+    const row = await upsertLead(client, conversationId, lead, lastId);
     await insertCalls(client, conversationId, null, body.usage!);
+    return row;
   });
+  // Phase 9: a new lead goes out to the organization's webhooks and CRM.
+  if (saved.created) await afterLeadCreated(deps, saved.id);
 }
 
 // --- Nightly re-scoring through the Batches API (4.14) ---
@@ -157,6 +162,9 @@ async function runJobOnce(deps: JobDeps, job: Job): Promise<void> {
       return;
     case "ingest_document":
       await ingestDocument(deps, String(job.payload.documentId));
+      return;
+    case "deliver_webhook":
+      await deliverWebhook(deps.db, deps.fetch, String(job.payload.deliveryId), job);
       return;
     case "rescore_batch":
       await rescoreBatch(deps);

@@ -42,8 +42,8 @@ export async function upsertLead(
   conversationId: string,
   lead: ExtractedLead,
   extractedThrough: string | null,
-): Promise<string> {
-  const res = await db.query<{ id: string }>(
+): Promise<{ id: string; created: boolean }> {
+  const res = await db.query<{ id: string; created: boolean }>(
     `insert into leads (conversation_id, name, company, email, phone, need, budget, timeline, intent,
                         confidence, score, score_reasons, summary, reasoning, source_quotes,
                         prompt_version, extracted_through, extracted_at)
@@ -56,7 +56,7 @@ export async function upsertLead(
        reasoning = excluded.reasoning, source_quotes = excluded.source_quotes,
        prompt_version = excluded.prompt_version, extracted_through = excluded.extracted_through,
        extracted_at = now(), updated_at = now()
-     returning id::text`,
+     returning id::text, (xmax = 0) as created`,
     [
       conversationId, lead.name, lead.company, lead.email, lead.phone, lead.need, lead.budget,
       lead.timeline, lead.intent, Math.round(lead.confidence * 100) / 100, lead.score,
@@ -64,7 +64,7 @@ export async function upsertLead(
       JSON.stringify(lead.source_quotes), lead.prompt_version, extractedThrough,
     ],
   );
-  return res.rows[0]!.id;
+  return res.rows[0]!;
 }
 
 export interface LeadRow extends ExtractedLead {

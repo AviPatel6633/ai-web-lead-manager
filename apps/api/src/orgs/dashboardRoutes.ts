@@ -7,6 +7,7 @@ import type { Pool, PoolClient } from "../db/pool.js";
 import { tenant } from "./tenantRoute.js";
 import { addLeadRoutes } from "./dashboardLeads.js";
 import { addAgentRoutes } from "../agent/dashboardRoutes.js";
+import { addWebhookRoutes } from "../webhooks/routes.js";
 import type { JobQueue } from "../jobs/jobQueue.js";
 import { saveDocumentUpload } from "../knowledge/routes.js";
 import { csrfGuard, requireRole, requireUser, signedIn } from "../auth/middleware.js";
@@ -21,6 +22,8 @@ export interface DashboardDeps {
   db: Pool;
   queue?: JobQueue;
   fetch?: typeof fetch;
+  // Tests replace the webhook address check (it resolves DNS).
+  checkWebhookUrl?: (url: string) => Promise<string | null>;
 }
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -213,6 +216,7 @@ export function dashboardRouter(deps: DashboardDeps): Router {
   addLeadRoutes(router, db);
   // Phase 9: the team's assistant and its drafts waiting for approval.
   addAgentRoutes(router, { config, db, fetch: deps.fetch ?? fetch });
+  addWebhookRoutes(router, { db, queue: deps.queue, checkUrl: deps.checkWebhookUrl });
 
   // --- Usage this month, per day and per task (7.6) ---
   router.get("/usage", viewer, tenant(db, async (_req, res, client) => {

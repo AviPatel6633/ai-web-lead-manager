@@ -23,9 +23,11 @@ export interface AppDeps {
   queue?: JobQueue;
   // Rate limits (6.5): Redis when REDIS_URL is set; in memory if left out.
   limiter?: Limiter;
+  // Tests replace the webhook address check, which resolves DNS (9.7).
+  checkWebhookUrl?: (url: string) => Promise<string | null>;
 }
 
-export function createApp({ config, db, fetch: fetchFn = fetch, queue, limiter = new MemoryLimiter() }: AppDeps) {
+export function createApp({ config, db, fetch: fetchFn = fetch, queue, limiter = new MemoryLimiter(), checkWebhookUrl }: AppDeps) {
   const app = express();
   if (config.trustProxy) app.set("trust proxy", 1);
   // Uploads have their own, bigger limits (knowledge/routes.ts, chat/attachments.ts).
@@ -45,7 +47,7 @@ export function createApp({ config, db, fetch: fetchFn = fetch, queue, limiter =
 
   // Phase 7: sign-in, the customer dashboard and the super-admin panel.
   app.use("/api/auth", authRouter({ config, db, limiter }));
-  app.use("/api/app", dashboardRouter({ config, db, queue, fetch: fetchFn }));
+  app.use("/api/app", dashboardRouter({ config, db, queue, fetch: fetchFn, checkWebhookUrl }));
   app.use("/api", agentInternalRouter({ config, db }));
   app.use("/api/admin", adminRouter({ config, db }));
 
