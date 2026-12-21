@@ -94,7 +94,7 @@ A hit costs one embedding (or nothing when the knowledge search already made it)
 
 Where the time goes in a turn, and what helps:
 
-| Part | Typical | Lever |
+| Part | Rough size | Lever |
 |---|---|---|
 | Saving the message, loading history | 5 to 20 ms | indexes already in place |
 | Knowledge search (embed + 2 searches + rerank) | 150 to 500 ms | `KNOWLEDGE_MODE=tool` skips it on small talk; the FAQ cache skips everything |
@@ -102,8 +102,24 @@ Where the time goes in a turn, and what helps:
 | LLM first token | 300 to 1,000 ms | a smaller model for chat; prompt caching shortens it on long prompts |
 | LLM rest of reply | 0.5 to 2 s | short replies (the prompt asks for 2 to 3 sentences); low effort |
 
+## 10.4 Load test
+
+`loadtest/chat.js` (k6) ramps up to N visitors (default 50) who each open the widget's config and chat for 4 turns, half through `/chat` and half through `/chat/stream`, with 1 to 3 seconds of "reading" between turns. Thresholds: under 1% failed requests, chat turn p95 under 4 s, config p95 under 300 ms. How to run it is in the script's header; raise `RATE_LIMIT_PER_IP` and `RATE_LIMIT_PER_SITE` for the test, because every virtual visitor comes from one IP.
+
+Results on the build machine, everything on one computer, `LLM_PROVIDERS=fake` (0.15 s plus 20 ms a word per reply), PostgreSQL pool of 10:
+
+| Visitors | Turns | Chat turn p95 | Config p95 | Failed |
+|---:|---:|---:|---:|---:|
+| 50 | about 1,950 | 0.50 s | 3 ms | 1.0% in the first run, 0% in a second |
+| 100 | about 3,200 per run, 6 runs | 0.50 s | 3 ms | 0.9% in one run, 0% in five |
+
+What it shows:
+
+- apps/api and the database add almost nothing: the p95 is the fake model's own time. With a real model the turn time is the model's time, so the targets depend on the model chosen (10.3).
+- In 2 of 8 runs about 1% of turns failed: the AI service rejected the history apps/api sent ("the last message must come from the user"). The saved messages of those chats are in the right order, and 150 parallel chats from a separate script, plus 6 more k6 runs, did not show it again. apps/api now logs the full rejected request whenever the AI service answers 4xx, so the next time it happens the cause will be in the log. Until then, treat it as an open issue to watch in the pilot.
+- Before a pilot, run it once on the real model with 10 to 20 visitors for 2 minutes: that measures the provider's rate limits and real p95, at a cost of a few cents.
+
 ## What is next in this phase
 
-- 10.4 load test with k6.
 - 10.5 to 10.7 model lab: intent classifier (prompt vs a small fine-tuned model), distillation, embedding models compared.
 - 10.8 write-up: when to prompt, use documents or fine-tune.

@@ -430,7 +430,9 @@ export function chatRouter({ config, db, fetch: fetchFn }: ChatDeps): Router {
     }
     if (!upstream.ok) {
       // The page shows visitors a friendly message, so the real reason is only logged here.
-      if (upstream.status >= 500) console.error(`AI service returned ${upstream.status}:`, body);
+      // A 4xx from the AI service means apps/api sent something it rejects: a bug
+      // worth seeing in the log too (10.4 found one under load).
+      console.error(`AI service returned ${upstream.status}:`, JSON.stringify(body).slice(0, 4000));
       const errorBody = typeof body === "object" && body !== null ? body : { detail: body };
       res.status(upstream.status).json(withId(errorBody, id));
       return;
@@ -536,13 +538,15 @@ export function chatRouter({ config, db, fetch: fetchFn }: ChatDeps): Router {
       });
       if (!upstream.ok || !upstream.body) {
         let detail = "AI service unavailable";
+        let raw: unknown = null;
         try {
-          const body = (await upstream.json()) as { detail?: unknown };
+          raw = await upstream.json();
+          const body = raw as { detail?: unknown };
           if (typeof body?.detail === "string") detail = body.detail;
         } catch {
           // not JSON: keep the generic detail
         }
-        if (upstream.status >= 500) console.error(`AI service stream returned ${upstream.status}: ${detail}`);
+        console.error(`AI service stream returned ${upstream.status}:`, JSON.stringify(raw ?? detail).slice(0, 4000));
         fail(upstream.status >= 400 ? upstream.status : 502, detail);
         return;
       }
