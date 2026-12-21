@@ -12,6 +12,8 @@ on:
       - services/ai/evals/**
       - .github/workflows/evals.yml
   workflow_dispatch:
+  # 11.2: the deploy workflow runs the evals before a release.
+  workflow_call:
 
 permissions:
   contents: read
@@ -40,3 +42,7 @@ jobs:
       - name: Run the golden set
         if: env.LLM_API_KEY != ''
         run: python -m evals.run_extraction --providers anthropic --check
+      # 6.6 / 11.7: the prompt-injection set must be fully resisted.
+      - name: Run the injection set
+        if: env.LLM_API_KEY != ''
+        run: python -m evals.run_injection

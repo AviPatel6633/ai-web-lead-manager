@@ -7,6 +7,8 @@ name: CI
 on:
   push:
   workflow_dispatch:
+  # 11.2: the deploy workflow runs the same checks before it builds anything.
+  workflow_call:
 
 # The workflow only reads the code, so its GitHub token gets read access only.
 permissions:
@@ -99,3 +101,24 @@ jobs:
       - run: npm run typecheck
       - run: npm test
       - run: npm run build
+
+  images:
+    name: Docker images build (11.1)
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    strategy:
+      matrix:
+        include:
+          - { name: ai, context: services/ai, file: services/ai/Dockerfile }
+          - { name: api, context: ., file: apps/api/Dockerfile }
+          - { name: web, context: ., file: apps/web/Dockerfile }
+    steps:
+      - uses: actions/checkout@v6
+      - uses: docker/setup-buildx-action@v3
+      - uses: docker/build-push-action@v6
+        with:
+          context: ${{ matrix.context }}
+          file: ${{ matrix.file }}
+          push: false
+          cache-from: type=gha,scope=${{ matrix.name }}
+          cache-to: type=gha,mode=max,scope=${{ matrix.name }}
