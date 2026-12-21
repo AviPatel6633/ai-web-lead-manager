@@ -4,6 +4,7 @@
 // under row-level security.
 import type { Router } from "express";
 import type { Pool } from "../db/pool.js";
+import { likePattern } from "../db/like.js";
 import { requireRole, signedIn } from "../auth/middleware.js";
 import { dailyStats, funnel, modelStats, websiteStats, QUALIFIED_SCORE } from "../analytics/queries.js";
 import { readResult } from "../analytics/abtest.js";
@@ -32,7 +33,7 @@ export function addLeadRoutes(router: Router, db: Pool): void {
     const args: unknown[] = [];
     const add = (sql: string, value: unknown) => {
       args.push(value);
-      where.push(sql.replace("?", `$${args.length}`));
+      where.push(sql.replaceAll("?", `$${args.length}`));
     };
     if (typeof q.status === "string" && STATUSES.includes(q.status)) add("l.status = ?", q.status);
     if (q.minScore !== undefined && Number.isFinite(Number(q.minScore))) add("l.score >= ?", Number(q.minScore));
@@ -41,8 +42,7 @@ export function addLeadRoutes(router: Router, db: Pool): void {
     if (q.feedback === "good" || q.feedback === "bad") add("l.feedback = ?", q.feedback);
     if (q.feedback === "none") where.push("l.feedback is null");
     if (typeof q.q === "string" && q.q.trim()) {
-      add("(l.name ilike ? or l.company ilike $X or l.email ilike $X or l.need ilike $X)", `%${q.q.trim().slice(0, 100).replace(/[%_\\]/g, "\\$&")}%`);
-      where[where.length - 1] = where[where.length - 1]!.replaceAll("$X", `$${args.length}`);
+      add("(l.name ilike ? or l.company ilike ? or l.email ilike ? or l.need ilike ?)", likePattern(q.q));
     }
     const limit = Math.min(Math.max(Number(q.limit) || 50, 1), 200);
     const offset = Math.max(Number(q.offset) || 0, 0);
@@ -137,20 +137,20 @@ export function addLeadRoutes(router: Router, db: Pool): void {
       res.status(404).json({ detail: "Conversation not found" });
       return;
     }
-    const [messages, lead, attachments, safety, calls] = await Promise.all([
-      client.query(
+    // One client runs one query at a time, so these go in sequence.
+    const q = <T,>(sql: string, args: unknown[]) => client.query(sql, args) as unknown as Promise<{ rows: T[] }>;
+    const messages = await q<any>(
         "select id::text, role, content, citations, created_at from messages where conversation_id = $1 order by id",
-        [id],
-      ),
-      client.query("select * from leads where conversation_id = $1", [id]),
-      client.query("select id, filename, media_type, created_at from attachments where conversation_id = $1 order by created_at", [id]),
-      client.query("select kind, detail, created_at from safety_events where conversation_id = $1 order by created_at", [id]),
-      client.query(
-        `select task, model, provider, input_tokens, output_tokens, cost_usd::float, latency_ms, prompt_version, trace_id, created_at
-         from llm_calls where conversation_id = $1 order by created_at`,
-        [id],
-      ),
-    ]);
+      [id],
+    );
+    const lead = await q<any>("select * from leads where conversation_id = $1", [id]);
+    const attachments = await q<any>("select id, filename, media_type, created_at from attachments where conversation_id = $1 order by created_at", [id]);
+    const safety = await q<any>("select kind, detail, created_at from safety_events where conversation_id = $1 order by created_at", [id]);
+    const calls = await q<any>(
+      `select task, model, provider, input_tokens, output_tokens, cost_usd::float, latency_ms, prompt_version, trace_id, created_at
+       from llm_calls where conversation_id = $1 order by created_at`,
+      [id],
+    );
     // The documents each reply cited, for the "sources" panel.
     const cited = [...new Set(messages.rows.flatMap((m) => (Array.isArray(m.citations) ? m.citations : [])))]
       .filter((c) => /^\d+$/.test(String(c)));

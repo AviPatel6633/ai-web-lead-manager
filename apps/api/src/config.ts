@@ -50,6 +50,11 @@ export interface Config {
   appUrl?: string;
   sessionDays?: number;
   cookieSecure?: boolean;
+  // Phase 9: how approved emails are sent (log = recorded, not sent; resend),
+  // the From address, and Resend's API key.
+  emailProvider?: "log" | "resend";
+  emailFrom?: string;
+  resendApiKey?: string;
 }
 
 function readNumber(name: string, fallback: number): number {
@@ -107,5 +112,8 @@ export function loadConfig(): Config {
     appUrl: (process.env.APP_URL || "http://localhost:5173").replace(/\/$/, ""),
     sessionDays: readNumber("SESSION_DAYS", 30),
     cookieSecure: process.env.COOKIE_SECURE === "true",
+    emailProvider: process.env.EMAIL_PROVIDER === "resend" ? "resend" : "log",
+    emailFrom: process.env.EMAIL_FROM ?? "",
+    resendApiKey: process.env.RESEND_API_KEY ?? "",
   };
 }

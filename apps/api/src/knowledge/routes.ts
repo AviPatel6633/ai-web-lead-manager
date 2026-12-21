@@ -1,12 +1,13 @@
 // Knowledge base endpoints (Phase 5). Uploads and the document list are internal
 // (ADMIN_TOKEN until sign-in); /internal/search is for services/ai's search tool.
-import { createHash, timingSafeEqual } from "node:crypto";
+import { createHash } from "node:crypto";
 import { mkdir, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import express, { Router, type Request, type Response } from "express";
 import type { Config } from "../config.js";
 import type { Pool } from "../db/pool.js";
 import { requireAdmin } from "../http/adminAuth.js";
+import { internalOnly } from "../http/internalAuth.js";
 import { queueOf, type JobQueue } from "../jobs/jobQueue.js";
 import { createDocument, listDocuments } from "./repository.js";
 import { hybridSearch } from "./search.js";
@@ -55,17 +56,6 @@ export function sourceType(filename: string): string | null {
   return TYPES[ext] ?? null;
 }
 
-function internalOnly(token: string | undefined) {
-  return (req: Request, res: Response, next: () => void) => {
-    const given = Buffer.from(String(req.headers["x-internal-token"] ?? ""));
-    const want = Buffer.from(token ?? "");
-    if (!token || given.length !== want.length || !timingSafeEqual(given, want)) {
-      res.status(401).json({ detail: "Unauthorized" });
-      return;
-    }
-    next();
-  };
-}
 
 export function knowledgeRouter(deps: { config: Config; db: Pool; fetch: typeof fetch; queue?: JobQueue }): Router {
   const { config, db } = deps;
