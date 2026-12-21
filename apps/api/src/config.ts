@@ -69,6 +69,9 @@ export interface Config {
   // 10.3 latency budget (p95 targets, milliseconds).
   latencyBudgetFirstTokenMs?: number;
   latencyBudgetReplyMs?: number;
+  // 11.5 alerts: where they are emailed, and the daily AI spend that triggers one.
+  alertEmail?: string;
+  dailySpendAlertUsd?: number;
 }
 
 function readNumber(name: string, fallback: number): number {
@@ -137,5 +140,7 @@ export function loadConfig(): Config {
     answerCacheDays: readNumber("ANSWER_CACHE_DAYS", 7),
     latencyBudgetFirstTokenMs: readNumber("LATENCY_BUDGET_FIRST_TOKEN_MS", 1500),
     latencyBudgetReplyMs: readNumber("LATENCY_BUDGET_REPLY_MS", 4000),
+    alertEmail: process.env.ALERT_EMAIL ?? "",
+    dailySpendAlertUsd: readNumber("DAILY_SPEND_ALERT_USD", 5),
   };
 }

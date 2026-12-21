@@ -2,6 +2,7 @@
 import { queueOf } from "./jobQueue.js";
 import { runJob, type JobDeps } from "./handlers.js";
 import { setDocumentStatus } from "../knowledge/repository.js";
+import { checkAlerts } from "../monitoring/alerts.js";
 
 export interface WorkerOptions {
   idleMinutes: number;
@@ -42,6 +43,8 @@ export async function runOnce(deps: JobDeps, opts: WorkerOptions): Promise<numbe
   await queue.releaseStuck();
   await endIdleConversations(deps, opts.idleMinutes);
   await maybeScheduleRescore(deps, opts.rescoreHourUtc, (opts.now ?? (() => new Date()))());
+  // 11.5: spend and failed-job alerts (at most every 5 minutes; never stops the jobs).
+  await checkAlerts(deps, (opts.now ?? (() => new Date()))()).catch((err) => console.error("Alert check failed:", err));
   let ran = 0;
   for (;;) {
     const job = await queue.claim();

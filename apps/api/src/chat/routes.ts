@@ -432,7 +432,7 @@ export function chatRouter({ config, db, fetch: fetchFn }: ChatDeps): Router {
       // The page shows visitors a friendly message, so the real reason is only logged here.
       // A 4xx from the AI service means apps/api sent something it rejects: a bug
       // worth seeing in the log too (10.4 found one under load).
-      console.error(`AI service returned ${upstream.status}:`, JSON.stringify(body).slice(0, 4000));
+      console.error(`AI service returned ${upstream.status}:`, body);
       const errorBody = typeof body === "object" && body !== null ? body : { detail: body };
       res.status(upstream.status).json(withId(errorBody, id));
       return;
