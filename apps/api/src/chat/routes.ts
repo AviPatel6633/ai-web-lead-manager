@@ -8,6 +8,7 @@ import { estimateTokens, toHistory, type HistoryTurn } from "./history.js";
 import { formatSse, readSse } from "./sse.js";
 import { hasKnowledge } from "../knowledge/repository.js";
 import { hybridSearch } from "../knowledge/search.js";
+import type { Website } from "../websites/repository.js";
 import {
   conversationExists,
   createConversation,
@@ -28,7 +29,7 @@ export interface ChatDeps {
 export const MAX_MESSAGE_CHARS = 4000;
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
-type ChatInput = { conversationId: string | null; message: string } | { error: string };
+type ChatInput = { conversationId: string | null; message: string; pageUrl: string | null } | { error: string };
 
 // Checks POST /api/chat's body: {conversationId?, message}. Any other field
 // (an old-style `messages` history, say) is ignored on purpose (D4).
@@ -44,7 +45,14 @@ export function parseChatInput(body: unknown): ChatInput {
   if (message.length > MAX_MESSAGE_CHARS) {
     return { error: `message must be at most ${MAX_MESSAGE_CHARS} characters` };
   }
-  return { conversationId: id, message };
+  const page = typeof b.pageUrl === "string" ? URL.parse(b.pageUrl) : null;
+  const pageUrl = page && ["http:", "https:"].includes(page.protocol) ? page.href.slice(0, 500) : null;
+  return { conversationId: id, message, pageUrl };
+}
+
+// The widget's website (Phase 6), set by the public router; none on the internal page.
+function websiteOf(res: Response): Website | null {
+  return (res.locals.website as Website | undefined) ?? null;
 }
 
 interface AiReply {
@@ -140,14 +148,16 @@ type TurnResult = Turn | { status: number; body: object };
 // the history (D4). Shared by /chat and /chat/stream.
 async function beginTurn(
   deps: ChatDeps,
-  input: { conversationId: string | null; message: string },
+  input: { conversationId: string | null; message: string; pageUrl: string | null },
+  website: Website | null,
 ): Promise<TurnResult> {
-  const { db, config } = deps;
+  const { db } = deps;
+  const websiteId = website?.id ?? null;
   let conversationId = input.conversationId;
   try {
     if (conversationId === null) {
-      conversationId = await createConversation(db);
-    } else if (!(await conversationExists(db, conversationId))) {
+      conversationId = await createConversation(db, websiteId, input.pageUrl);
+    } else if (!(await conversationExists(db, conversationId, websiteId))) {
       return { status: 404, body: { detail: "Conversation not found" } };
     }
     await saveVisitorMessage(db, conversationId, input.message);
@@ -227,7 +237,7 @@ export function chatRouter({ config, db, fetch: fetchFn }: ChatDeps): Router {
     }
 
     // 1. Save the visitor's message first (D6), then load the history (D4).
-    const turn = await beginTurn({ config, db, fetch: fetchFn }, input);
+    const turn = await beginTurn({ config, db, fetch: fetchFn }, input, websiteOf(res));
     if ("status" in turn) {
       res.status(turn.status).json(turn.body);
       return;
@@ -296,7 +306,7 @@ export function chatRouter({ config, db, fetch: fetchFn }: ChatDeps): Router {
       res.status(422).json({ detail: input.error });
       return;
     }
-    const turn = await beginTurn({ config, db, fetch: fetchFn }, input);
+    const turn = await beginTurn({ config, db, fetch: fetchFn }, input, websiteOf(res));
     if ("status" in turn) {
       res.status(turn.status).json(turn.body);
       return;
@@ -429,7 +439,7 @@ export function chatRouter({ config, db, fetch: fetchFn }: ChatDeps): Router {
       return;
     }
     try {
-      const messages = await listMessages(db, id);
+      const messages = await listMessages(db, id, websiteOf(res)?.id ?? null);
       if (messages === null) {
         res.status(404).json({ detail: "Conversation not found" });
         return;

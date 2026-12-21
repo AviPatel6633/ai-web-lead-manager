@@ -78,3 +78,16 @@ describe("RedisQueue", () => {
     expect((await queue.lastEnqueued("rescore_batch"))?.getTime()).toBe(clock);
   });
 });
+
+describe("RedisLimiter (6.5)", () => {
+  it("counts hits per key inside the window", async () => {
+    const { RedisLimiter } = await import("../src/security/rateLimit.js");
+    const l = new RedisLimiter(redis, "test-rl:");
+    expect((await l.hit("ip:1", 2, 60)).allowed).toBe(true);
+    expect((await l.hit("ip:1", 2, 60)).allowed).toBe(true);
+    const third = await l.hit("ip:1", 2, 60);
+    expect(third.allowed).toBe(false);
+    expect(third.retryAfter).toBeGreaterThan(0);
+    expect((await l.hit("ip:2", 2, 60)).allowed).toBe(true);
+  });
+});

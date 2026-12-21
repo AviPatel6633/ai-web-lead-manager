@@ -38,6 +38,13 @@ export interface Config {
   knowledgeMode?: "always" | "tool";
   // Redis for the job queue (5.5); empty = the PostgreSQL queue.
   redisUrl?: string;
+  // Phase 6: the internal chat page at /api/chat (off in production: anyone could
+  // spend your AI budget through it), widget rate limits per minute, and
+  // whether the API sits behind a proxy that sets X-Forwarded-For (Caddy).
+  devChat?: boolean;
+  rateLimitPerIp?: number;
+  rateLimitPerSite?: number;
+  trustProxy?: boolean;
 }
 
 function readNumber(name: string, fallback: number): number {
@@ -88,5 +95,9 @@ export function loadConfig(): Config {
     internalToken: process.env.INTERNAL_TOKEN ?? "",
     knowledgeMode: process.env.KNOWLEDGE_MODE === "tool" ? "tool" : "always",
     redisUrl: process.env.REDIS_URL ?? "",
+    devChat: process.env.DEV_CHAT !== "false",
+    rateLimitPerIp: readNumber("RATE_LIMIT_PER_IP", 20),
+    rateLimitPerSite: readNumber("RATE_LIMIT_PER_SITE", 300),
+    trustProxy: process.env.TRUST_PROXY === "true",
   };
 }

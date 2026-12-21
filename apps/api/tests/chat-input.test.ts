@@ -49,12 +49,12 @@ describe("toHistory", () => {
 
 describe("parseChatInput", () => {
   it("accepts a new chat and trims the message", () => {
-    expect(parseChatInput({ message: "  Hi  " })).toEqual({ conversationId: null, message: "Hi" });
+    expect(parseChatInput({ message: "  Hi  " })).toEqual({ conversationId: null, message: "Hi", pageUrl: null });
   });
 
   it("accepts an existing conversation id", () => {
     const id = "6f1c2a8e-3b4d-4c5e-9f60-718293a4b5c6";
-    expect(parseChatInput({ conversationId: id, message: "Hi" })).toEqual({ conversationId: id, message: "Hi" });
+    expect(parseChatInput({ conversationId: id, message: "Hi", pageUrl: null })).toEqual({ conversationId: id, message: "Hi", pageUrl: null });
   });
 
   it.each([null, undefined, "text", 42])("rejects a body of %j", (body) => {
@@ -79,5 +79,12 @@ describe("parseAiReply", () => {
     ["a summary covering 0 turns", { reply: "Hi", usage: [usage], summary: { text: "s", covers: 0 } }],
   ])("rejects %s", (_name, body) => {
     expect(parseAiReply(body)).toBeNull();
+  });
+});
+
+describe("parseChatInput pageUrl (6.3)", () => {
+  it("keeps an http(s) page address and drops anything else", () => {
+    expect(parseChatInput({ message: "Hi", pageUrl: "https://shop.example/pricing?x=1" })).toMatchObject({ pageUrl: "https://shop.example/pricing?x=1" });
+    expect(parseChatInput({ message: "Hi", pageUrl: "javascript:alert(1)" })).toMatchObject({ pageUrl: null });
   });
 });

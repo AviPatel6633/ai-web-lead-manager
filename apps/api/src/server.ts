@@ -1,5 +1,7 @@
 import { createApp } from "./app.js";
+import { createClient } from "redis";
 import { RedisQueue } from "./jobs/jobQueue.js";
+import { RedisLimiter } from "./security/rateLimit.js";
 import { loadConfig, loadEnvFile } from "./config.js";
 import { MigrationError, migrationStatus } from "./db/migrations.js";
 import { createPool, describeConnectionError } from "./db/pool.js";
@@ -25,7 +27,14 @@ try {
 }
 
 const queue = config.redisUrl ? await RedisQueue.connect(config.redisUrl) : undefined;
-const app = createApp({ config, db: pool, queue });
+let limiter;
+if (config.redisUrl) {
+  const redis = createClient({ url: config.redisUrl });
+  redis.on("error", (err) => console.error("Redis error:", err));
+  await redis.connect();
+  limiter = new RedisLimiter(redis);
+}
+const app = createApp({ config, db: pool, queue, limiter });
 
 app.listen(config.port, () => {
   console.log(`API listening on http://localhost:${config.port} (AI service: ${config.aiServiceUrl}, database ready)`);

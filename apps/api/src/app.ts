@@ -5,6 +5,9 @@ import type { Pool } from "./db/pool.js";
 import type { JobQueue } from "./jobs/jobQueue.js";
 import { knowledgeRouter } from "./knowledge/routes.js";
 import { leadsRouter } from "./leads/routes.js";
+import { MemoryLimiter, type Limiter } from "./security/rateLimit.js";
+import { publicRouter } from "./websites/public.js";
+import { websitesRouter } from "./websites/routes.js";
 
 export interface AppDeps {
   config: Config;
@@ -14,10 +17,13 @@ export interface AppDeps {
   fetch?: typeof fetch;
   // The job queue (Redis when REDIS_URL is set, 5.5); PostgreSQL if left out.
   queue?: JobQueue;
+  // Rate limits (6.5): Redis when REDIS_URL is set; in memory if left out.
+  limiter?: Limiter;
 }
 
-export function createApp({ config, db, fetch: fetchFn = fetch, queue }: AppDeps) {
+export function createApp({ config, db, fetch: fetchFn = fetch, queue, limiter = new MemoryLimiter() }: AppDeps) {
   const app = express();
+  if (config.trustProxy) app.set("trust proxy", 1);
   // Uploads have their own, bigger limit (knowledge/routes.ts).
   const json = express.json({ limit: "1mb" });
   app.use((req, res, next) => (req.path === "/api/documents" && req.method === "POST" ? next() : json(req, res, next)));
@@ -26,8 +32,13 @@ export function createApp({ config, db, fetch: fetchFn = fetch, queue }: AppDeps
     res.json({ status: "ok" });
   });
 
+  // The widget's public API, per site key (Phase 6).
+  app.use("/api/public/:siteKey", publicRouter({ config, db, fetch: fetchFn, queue, limiter }));
+  app.use("/api", websitesRouter({ config, db }));
+
   // POST /api/chat (and, from 2.7, reading a saved chat): src/chat/routes.ts.
-  app.use("/api", chatRouter({ config, db, fetch: fetchFn }));
+  // The internal chat page; DEV_CHAT=false turns it off in production.
+  if (config.devChat !== false) app.use("/api", chatRouter({ config, db, fetch: fetchFn }));
   // Leads and ending a chat (Phase 4).
   app.use("/api", leadsRouter({ config, db, queue }));
   // Knowledge base (Phase 5).

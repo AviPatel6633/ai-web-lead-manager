@@ -60,6 +60,8 @@ services:
       REDIS_URL: redis://redis:6379
       INTERNAL_TOKEN: ${INTERNAL_TOKEN:?set INTERNAL_TOKEN in deploy/.env}
       UPLOAD_DIR: /data/uploads
+      DEV_CHAT: "false"
+      TRUST_PROXY: "true"
 
   worker:
     build:
