@@ -1,0 +1,21 @@
+# Caddy gets and renews the HTTPS certificate for DOMAIN by itself.
+{$DOMAIN:localhost} {
+	encode gzip
+	header {
+		Strict-Transport-Security "max-age=31536000"
+		X-Content-Type-Options nosniff
+		Referrer-Policy strict-origin-when-cross-origin
+		-Server
+	}
+	handle /api/* {
+		# flush_interval -1: stream replies (SSE) straight through, no buffering.
+		reverse_proxy api:4000 {
+			flush_interval -1
+		}
+	}
+	handle {
+		root * /srv
+		try_files {path} /index.html
+		file_server
+	}
+}
