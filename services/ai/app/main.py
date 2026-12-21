@@ -19,6 +19,7 @@ from app.llm import (
     get_llm_client,
     stream_or_generate,
 )
+from app import batch as batch_api
 from app.leads import build_lead
 from app.prompts import PROMPT_VERSIONS
 from app.schemas import (
@@ -172,3 +173,21 @@ async def extract_lead(
     """Phase 4: a conversation in, a structured and scored lead out (4.2-4.5)."""
     lead, usage = await build_lead(llm, request.summary, request.messages)
     return ExtractResponse(lead=lead, usage=usage)
+
+
+@app.get("/prompts")
+def prompt_versions() -> dict[str, str]:
+    """The prompt version per task (4.6), so apps/api knows which leads are out of date."""
+    return PROMPT_VERSIONS
+
+
+@app.post("/batch/extract")
+async def batch_extract(body: batch_api.BatchSubmit) -> dict[str, str]:
+    """Step 4.14: submit a re-extraction batch (half price, done within 24 h)."""
+    return {"batch_id": await batch_api.submit(batch_api.batch_client().beta, body)}
+
+
+@app.post("/batch/collect")
+async def batch_collect(body: batch_api.BatchCollect) -> batch_api.BatchStatus:
+    """Step 4.14: the batch's status and, once ended, the validated and scored leads."""
+    return await batch_api.collect(batch_api.batch_client().beta, body)

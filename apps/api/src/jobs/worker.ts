@@ -4,6 +4,20 @@ import { runJob, type JobDeps } from "./handlers.js";
 
 export interface WorkerOptions {
   idleMinutes: number;
+  // UTC hour for the nightly re-scoring batch (4.14); undefined or -1 = off.
+  rescoreHourUtc?: number;
+  now?: () => Date;
+}
+
+// Queues one rescore_batch a day, in the chosen UTC hour.
+export async function maybeScheduleRescore(deps: JobDeps, hourUtc: number | undefined, now: Date): Promise<boolean> {
+  if (hourUtc === undefined || hourUtc < 0 || now.getUTCHours() !== hourUtc) return false;
+  const recent = await deps.db.query(
+    "select 1 from jobs where kind = 'rescore_batch' and created_at > now() - interval '20 hours' limit 1",
+  );
+  if (recent.rowCount) return false;
+  await enqueue(deps.db, "rescore_batch", {}, { dedupeKey: "nightly" });
+  return true;
 }
 
 // Ends chats whose visitor has been quiet for `idleMinutes` and queues their
@@ -26,6 +40,7 @@ export async function endIdleConversations(deps: JobDeps, idleMinutes: number): 
 export async function runOnce(deps: JobDeps, opts: WorkerOptions): Promise<number> {
   await releaseStuck(deps.db);
   await endIdleConversations(deps, opts.idleMinutes);
+  await maybeScheduleRescore(deps, opts.rescoreHourUtc, (opts.now ?? (() => new Date()))());
   let ran = 0;
   for (;;) {
     const job = await claim(deps.db);

@@ -175,3 +175,49 @@ describe("lead endpoints", () => {
     expect((await request(off).get("/api/leads")).status).toBe(404);
   });
 });
+
+describe("nightly re-scoring (4.14)", () => {
+  function routed(routes: Record<string, unknown>) {
+    return vi.fn(async (url: string) => {
+      const path = new URL(url).pathname;
+      if (!(path in routes)) throw new Error(`unexpected ${path}`);
+      return new Response(JSON.stringify(routes[path]), { status: 200 });
+    }) as unknown as typeof fetch;
+  }
+
+  it("schedules one batch a day, in the chosen hour only", async () => {
+    const deps = { config, db: pool, fetch: routed({}) };
+    const { maybeScheduleRescore } = await import("../../src/jobs/worker.js");
+    expect(await maybeScheduleRescore(deps, 21, new Date("2026-12-21T10:00:00Z"))).toBe(false);
+    expect(await maybeScheduleRescore(deps, 21, new Date("2026-12-21T21:05:00Z"))).toBe(true);
+    expect(await maybeScheduleRescore(deps, 21, new Date("2026-12-21T21:30:00Z"))).toBe(false);
+    expect(await maybeScheduleRescore(deps, -1, new Date("2026-12-21T21:30:00Z"))).toBe(false);
+  });
+
+  it("re-extracts stale leads by batch, keeps the brief, and waits while the batch runs", async () => {
+    const id = await chatWithMessages(30);
+    await runOnce({ config, db: pool, fetch: aiFetch() }, { idleMinutes: 10 });
+    await pool.query("update leads set prompt_version = 'extraction@v0'");
+
+    const submit = routed({ "/prompts": { extraction: "extraction@v1" }, "/batch/extract": { batch_id: "b1" } });
+    await enqueue(pool, "rescore_batch", {});
+    await runOnce({ config, db: pool, fetch: submit }, { idleMinutes: 10 });
+    const collect = await pool.query("select payload from jobs where kind = 'collect_batch'");
+    expect(collect.rows[0].payload).toEqual({ batchId: "b1", conversationIds: [id] });
+
+    await pool.query("update jobs set run_after = now() where kind = 'collect_batch'");
+    await runOnce({ config, db: pool, fetch: routed({ "/batch/collect": { status: "in_progress", leads: [] } }) }, { idleMinutes: 10 });
+    expect((await pool.query("select count(*)::int n from jobs where kind = 'collect_batch' and status = 'queued'")).rows[0].n).toBe(1);
+
+    await pool.query("update jobs set run_after = now() where kind = 'collect_batch'");
+    const done = routed({
+      "/batch/collect": {
+        status: "ended",
+        leads: [{ custom_id: id, lead: { ...LEAD, score: 95, summary: "", reasoning: "" }, error: null, usage: { ...USAGE[0], cost_usd: 0.00004 } }],
+      },
+    });
+    await runOnce({ config, db: pool, fetch: done }, { idleMinutes: 10 });
+    const lead = await pool.query("select score, prompt_version, summary from leads");
+    expect(lead.rows).toEqual([{ score: 95, prompt_version: "extraction@v1", summary: "Asha wants a shop." }]);
+  });
+});

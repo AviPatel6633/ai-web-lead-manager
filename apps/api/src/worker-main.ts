@@ -9,5 +9,5 @@ const db = createPool(config.databaseUrl);
 console.log(`Worker started (idle chats end after ${config.conversationIdleMinutes} min)`);
 await runForever(
   { config, db, fetch },
-  { idleMinutes: config.conversationIdleMinutes ?? 10, pollMs: 2_000 },
+  { idleMinutes: config.conversationIdleMinutes ?? 10, rescoreHourUtc: config.rescoreHourUtc, pollMs: 2_000 },
 );

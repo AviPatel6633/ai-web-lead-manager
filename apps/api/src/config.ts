@@ -28,6 +28,8 @@ export interface Config {
   // Bearer token for the internal endpoints (leads list, ending a chat) until
   // sign-in arrives in Phase 7. Empty = those endpoints are off.
   adminToken?: string;
+  // UTC hour for the nightly re-scoring batch (4.14); -1 turns it off.
+  rescoreHourUtc?: number;
 }
 
 function readNumber(name: string, fallback: number): number {
@@ -73,5 +75,6 @@ export function loadConfig(): Config {
     databaseUrl: readDatabaseUrl(),
     conversationIdleMinutes: readNumber("CONVERSATION_IDLE_MINUTES", 10),
     adminToken: process.env.ADMIN_TOKEN ?? "",
+    rescoreHourUtc: process.env.RESCORE_HOUR_UTC === undefined ? 21 : Number(process.env.RESCORE_HOUR_UTC),
   };
 }

@@ -4,7 +4,7 @@ import type { Pool } from "../db/pool.js";
 import { withTransaction } from "../db/transaction.js";
 import { insertCalls, loadHistory, type CallUsage } from "../chat/repository.js";
 import { parseExtractedLead, upsertLead } from "../leads/repository.js";
-import type { Job } from "./queue.js";
+import { enqueue, type Job } from "./queue.js";
 
 export interface JobDeps {
   config: Config;
@@ -39,10 +39,91 @@ async function extractLead(deps: JobDeps, conversationId: string): Promise<void>
   });
 }
 
+// --- Nightly re-scoring through the Batches API (4.14) ---
+
+const BATCH_LIMIT = 1000;
+const COLLECT_EVERY_MS = 15 * 60_000;
+
+async function aiJson(deps: JobDeps, path: string, body?: unknown): Promise<any> {
+  const res = await deps.fetch(`${deps.config.aiServiceUrl}${path}`, {
+    method: body === undefined ? "GET" : "POST",
+    headers: { "content-type": "application/json" },
+    body: body === undefined ? undefined : JSON.stringify(body),
+    signal: AbortSignal.timeout(deps.config.aiServiceTimeoutMs * 2),
+  });
+  const json = await res.json().catch(() => null);
+  if (!res.ok) throw new Error(`AI service ${path} returned ${res.status}: ${JSON.stringify(json)}`);
+  return json;
+}
+
+async function batchItems(deps: JobDeps, conversationIds: string[]) {
+  const items = [];
+  for (const id of conversationIds) {
+    const { summary, messages } = await loadHistory(deps.db, id);
+    if (!messages.length) continue;
+    items.push({
+      custom_id: id,
+      summary,
+      messages: messages.slice(-MAX_MESSAGES).map(({ role, content, tokens }) => ({ role, content, tokens })),
+    });
+  }
+  return items;
+}
+
+async function rescoreBatch(deps: JobDeps): Promise<void> {
+  const versions = await aiJson(deps, "/prompts");
+  const current = String(versions?.extraction ?? "");
+  const stale = await deps.db.query<{ conversation_id: string }>(
+    "select conversation_id from leads where prompt_version <> $1 order by extracted_at limit $2",
+    [current, BATCH_LIMIT],
+  );
+  if (stale.rows.length === 0) return;
+  const ids = stale.rows.map((r) => r.conversation_id);
+  const items = await batchItems(deps, ids);
+  if (items.length === 0) return;
+  const { batch_id } = await aiJson(deps, "/batch/extract", { items });
+  await enqueue(deps.db, "collect_batch", { batchId: batch_id, conversationIds: ids }, { delayMs: COLLECT_EVERY_MS });
+}
+
+async function collectBatch(deps: JobDeps, batchId: string, conversationIds: string[]): Promise<void> {
+  const items = await batchItems(deps, conversationIds);
+  const status = await aiJson(deps, "/batch/collect", { batch_id: batchId, items });
+  if (status.status !== "ended") {
+    // Batches finish within 24 hours: look again later.
+    await enqueue(deps.db, "collect_batch", { batchId, conversationIds }, { delayMs: COLLECT_EVERY_MS });
+    return;
+  }
+  for (const entry of status.leads as Array<{ custom_id: string; lead: any; error: string | null; usage: CallUsage | null }>) {
+    await withTransaction(deps.db, async (client) => {
+      if (entry.usage) await insertCalls(client, entry.custom_id, null, [entry.usage]);
+      const lead = parseExtractedLead(entry.lead);
+      if (!lead) return;
+      // New fields and score; the brief written earlier and the status stay.
+      await client.query(
+        `update leads set name = $2, company = $3, email = $4, phone = $5, need = $6, budget = $7,
+           timeline = $8, intent = $9, confidence = $10, score = $11, score_reasons = $12,
+           source_quotes = $13, prompt_version = $14, extracted_at = now(), updated_at = now()
+         where conversation_id = $1`,
+        [
+          entry.custom_id, lead.name, lead.company, lead.email, lead.phone, lead.need, lead.budget,
+          lead.timeline, lead.intent, Math.round(lead.confidence * 100) / 100, lead.score,
+          JSON.stringify(lead.score_reasons), JSON.stringify(lead.source_quotes), lead.prompt_version,
+        ],
+      );
+    });
+  }
+}
+
 export async function runJob(deps: JobDeps, job: Job): Promise<void> {
   switch (job.kind) {
     case "extract_lead":
       await extractLead(deps, String(job.payload.conversationId));
+      return;
+    case "rescore_batch":
+      await rescoreBatch(deps);
+      return;
+    case "collect_batch":
+      await collectBatch(deps, String(job.payload.batchId), job.payload.conversationIds as string[]);
       return;
     default:
       throw new Error(`no handler for job kind ${job.kind}`);
