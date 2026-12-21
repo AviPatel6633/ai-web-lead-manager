@@ -25,6 +25,7 @@ PRICES_PER_MTOK = {
     "rerank-2.5": {"input": 0.05, "output": 0.0},
     "text-embedding-3-small": {"input": 0.02, "output": 0.0},
     "hashed-bag-of-words": {"input": 0.0, "output": 0.0},
+    "fake-model": {"input": 0.0, "output": 0.0},
 }
 
 
@@ -444,6 +445,11 @@ def build_client(provider: str) -> LLMClient:
         from app.providers.openai_compat import OpenAICompatClient
 
         return OpenAICompatClient.from_settings(provider)
+    if provider == "fake":
+        # Runs everything with no key (PC try-outs, the load test). Not for evals.
+        from app.providers.fake import FakeClient
+
+        return FakeClient()
     raise LLMNotConfiguredError(f"unsupported LLM provider: {provider!r}")
 
 
