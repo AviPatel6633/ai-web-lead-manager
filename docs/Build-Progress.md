@@ -92,6 +92,16 @@ I CODE steps are written by Claude. Practice packs, per-phase rebuilds, bug hunt
 | 7.8 Super-admin panel | Done | /admin; `npm run create-admin` |
 | 7.9 Customer dashboard shell | Done | /app |
 | 7.10 Phase 7 demo | Skipped (owner records demos) | |
+| 8.0 Design doc | Done | docs/Phase-8-Design.md |
+| 8.1 Lead list with filters and status | Done | /app/leads |
+| 8.2 Conversation viewer with sources | Done | /app/leads/<conversation id> |
+| 8.3 Analytics per website and organization | Done | src/analytics/queries.ts, /app/analytics |
+| 8.4 Tracing | Done | OpenTelemetry in both services; Jaeger under `--profile tracing` |
+| 8.5 Cost per qualified lead | Done | per website and per chat model |
+| 8.6 Feedback feeds eval cases | Done | `npm run export-feedback`, `run_extraction --cases` |
+| 8.7 A/B test two prompt versions | Done | experiments, z-test, CI, sample size |
+| 8.8 pandas notebook | Done; run on PC with real data | services/ai/notebooks/analysis.ipynb, `npm run export-csv` |
+| 8.9 Phase 8 demo | Skipped (owner records demos) | |
 
 ## Decisions made while building
 
@@ -125,10 +135,14 @@ Defaults picked where the design left a choice; the owner can change any of them
 | B6b | RLS is enforced for dashboard requests (role lm_tenant); widget, worker and super-admin run as the owner and scope by site key or job | 7.3 |
 | B6c | Pre-Phase-7 data and the internal test chat belong to a fixed Default organization | 7.2 |
 | B6d | Budget and conversation limits are per calendar month (UTC); reaching one pauses the chat with the fallback contact | 7.6 |
+| B7 | A lead is qualified at score 60 or more; cost per qualified lead divides the cost of all conversations by the qualified ones | 8.3, 8.5 |
+| B7a | Tracing is OpenTelemetry over OTLP, off by default; prompts and replies are not put in spans | 8.4 |
+| B7b | A/B tests compare the qualified-lead rate; no verdict under 100 conversations per variant | 8.7 |
+| B7c | Feedback exports go to a git-ignored file because they hold real visitor messages | 8.6 |
 
 ## What's next
 
-Phase 8, step 8.0 (dashboard, analytics and tracing).
+Phase 9, step 9.0 (agent tools, approvals and integrations).
 
 ## Questions for the owner
 

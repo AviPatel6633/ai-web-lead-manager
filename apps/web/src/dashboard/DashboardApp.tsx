@@ -10,6 +10,10 @@ import { Knowledge } from "./pages/Knowledge";
 import { Settings } from "./pages/Settings";
 import { Team } from "./pages/Team";
 import { Usage } from "./pages/Usage";
+import { Leads } from "./pages/Leads";
+import { Conversation } from "./pages/Conversation";
+import { Analytics } from "./pages/Analytics";
+import { Experiments } from "./pages/Experiments";
 import { AdminPanel } from "./admin/AdminPanel";
 import "./dashboard.css";
 
@@ -18,8 +22,11 @@ export interface PageProps {
   can: (role: Role) => boolean;
 }
 
-const NAV: Array<{ path: string; label: string; page: (p: PageProps) => React.ReactNode }> = [
+const NAV: Array<{ path: string; label: string; page: (p: PageProps) => React.ReactNode; feature?: string }> = [
   { path: "/app", label: "Overview", page: (p) => <Overview {...p} /> },
+  { path: "/app/leads", label: "Leads", page: (p) => <Leads {...p} /> },
+  { path: "/app/analytics", label: "Analytics", page: (p) => <Analytics {...p} /> },
+  { path: "/app/experiments", label: "A/B tests", page: (p) => <Experiments {...p} />, feature: "abTests" },
   { path: "/app/websites", label: "Websites", page: (p) => <Websites {...p} /> },
   { path: "/app/knowledge", label: "Knowledge base", page: (p) => <Knowledge {...p} /> },
   { path: "/app/settings", label: "Business profile", page: (p) => <Settings {...p} /> },
@@ -77,7 +84,11 @@ export function DashboardApp() {
   };
 
   const isAdminPage = path.startsWith("/admin");
-  const current = NAV.find((n) => n.path === path) ?? NAV[0]!;
+  const nav = NAV.filter((n) => !n.feature || me.org?.features[n.feature]);
+  const conversation = /^\/app\/leads\/([0-9a-f-]{36})$/.exec(path);
+  const current = conversation
+    ? { path: "/app/leads", label: "Leads", page: (p: PageProps) => <Conversation {...p} id={conversation[1]!} /> }
+    : (nav.find((n) => n.path === path) ?? nav[0]!);
 
   return (
     <div className="shell">
@@ -93,7 +104,7 @@ export function DashboardApp() {
           <div className="org-name">{me.org?.name ?? "No organization"}</div>
         )}
         <nav>
-          {me.org && NAV.map((n) => (
+          {me.org && nav.map((n) => (
             <Link key={n.path} to={n.path} className={!isAdminPage && n.path === current.path ? "active" : ""}>
               {n.label}
             </Link>

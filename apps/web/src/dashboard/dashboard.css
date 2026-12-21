@@ -54,3 +54,28 @@ ul.plain { list-style: none; padding: 0; }
   .sidebar { flex-direction: row; flex-wrap: wrap; }
   .content { padding: 18px; }
 }
+/* Phase 8 */
+.filters input { flex: 1; min-width: 220px; }
+.score { display: inline-block; min-width: 30px; text-align: center; padding: 2px 6px; border-radius: 6px; background: #e5e7eb; font-weight: 600; }
+.score.hot { background: #d1fae5; color: #065f46; }
+td.clip { max-width: 260px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.split { display: grid; grid-template-columns: minmax(0, 3fr) minmax(0, 2fr); gap: 16px; align-items: start; }
+.transcript { display: flex; flex-direction: column; gap: 8px; max-height: 70vh; overflow-y: auto; }
+.bubble { padding: 8px 12px; border-radius: 12px; max-width: 85%; white-space: pre-wrap; font-size: 14px; }
+.bubble.user { align-self: flex-end; background: #0f766e; color: #fff; }
+.bubble.assistant { align-self: flex-start; background: #f3f4f6; }
+.bubble.user .muted { color: #ccfbf1; }
+dl.fields { display: grid; gap: 6px; margin: 8px 0; }
+dl.fields div { display: grid; grid-template-columns: 80px 1fr; align-items: center; gap: 8px; }
+dl.fields dt { font-size: 13px; color: #6b7280; text-transform: capitalize; }
+dl.fields dd { margin: 0; font-size: 14px; }
+dl.fields input { width: 100%; box-sizing: border-box; padding: 4px 8px; }
+aside textarea { width: 100%; box-sizing: border-box; margin: 8px 0; }
+.bars { display: flex; align-items: flex-end; gap: 2px; height: 120px; margin-top: 10px; }
+.bars span { flex: 1; background: #99f6e4; border-radius: 3px 3px 0 0; display: flex; flex-direction: column; justify-content: flex-end; min-height: 1px; }
+.bars i { display: block; background: #0f766e; border-radius: 3px 3px 0 0; }
+ol.funnel { list-style: none; padding: 0; margin: 8px 0 0; display: grid; gap: 6px; }
+ol.funnel li { position: relative; isolation: isolate; padding: 6px 10px; font-size: 14px; }
+ol.funnel li span { position: absolute; inset: 0 auto 0 0; background: #ccfbf1; border-radius: 6px; z-index: -1; }
+.table.compact th, .table.compact td { padding: 6px 10px; }
+@media (max-width: 900px) { .split { grid-template-columns: 1fr; } }

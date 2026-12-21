@@ -28,3 +28,6 @@ dump.rdb
 
 # Eval cases exported from real conversations (8.6): visitor data, never committed
 services/ai/evals/golden/feedback*.jsonl
+
+# CSV exports for the analysis notebook (8.8)
+services/ai/notebooks/data/

@@ -89,3 +89,62 @@ describe("dashboard", () => {
     expect(slugify("Bloom Dental & Co.")).toBe("bloom-dental-co");
   });
 });
+
+describe("leads and analytics pages (8.1-8.3)", () => {
+  it("lists leads, filters by status, and changes a status", async () => {
+    const lead = { id: "l1", conversation_id: "6f1c2a8e-3b4d-4c5e-9f60-718293a4b5c6", name: "Asha", company: "Candle Co", email: null, phone: null, need: "online shop", budget: "2 lakh", timeline: null, intent: "high", score: 82, summary: "", status: "new", feedback: null, website: "Shop", created_at: "2026-12-20T10:00:00Z" };
+    const fn = fakeApi({
+      "GET /api/auth/me": [200, ME],
+      "GET /api/app/leads": [200, { leads: [lead], total: 1 }],
+      "GET /api/app/leads?status=won": [200, { leads: [], total: 0 }],
+      "PATCH /api/app/leads/l1": [200, {}],
+    });
+    navigate("/app/leads");
+    render(<DashboardApp />);
+    expect(await screen.findByText("1 lead")).toBeTruthy();
+    expect(screen.getByText("Candle Co")).toBeTruthy();
+    fireEvent.change(screen.getByLabelText("Status of Asha"), { target: { value: "contacted" } });
+    await screen.findByText("Candle Co");
+    const patch = fn.mock.calls.find((c) => (c[1] as RequestInit | undefined)?.method === "PATCH")!;
+    expect(JSON.parse(String((patch[1] as RequestInit).body))).toEqual({ status: "contacted" });
+    fireEvent.change(screen.getByLabelText("Status"), { target: { value: "won" } });
+    expect(await screen.findByText("No leads match.")).toBeTruthy();
+  });
+
+  it("shows A/B tests only when the feature is on", async () => {
+    fakeApi({ "GET /api/auth/me": [200, ME], "GET /api/app/overview": [200, OVERVIEW] });
+    navigate("/app");
+    render(<DashboardApp />);
+    await screen.findByRole("heading", { name: "Bloom Dental" });
+    expect(screen.queryByText("A/B tests")).toBeNull();
+    expect(screen.getByText("Analytics")).toBeTruthy();
+  });
+
+  it("shows the conversation next to its lead, and saves a correction", async () => {
+    const id = "6f1c2a8e-3b4d-4c5e-9f60-718293a4b5c6";
+    const fn = fakeApi({
+      "GET /api/auth/me": [200, ME],
+      [`GET /api/app/conversations/${id}`]: [200, {
+        conversation: { id, status: "ended", page_url: "https://bloom.example/prices", created_at: "2026-12-20T10:00:00Z", website: "Shop", variant: null },
+        messages: [
+          { id: "1", role: "user", content: "How much is cleaning?", citations: null, created_at: "" },
+          { id: "2", role: "assistant", content: "Rs 1,500 [1].", citations: ["1"], created_at: "" },
+        ],
+        lead: { id: "l1", name: "Asha", budget: "2 lakh", score: 70, summary: "Wants cleaning", status: "new", notes: "", corrections: {}, feedback: null },
+        sources: [{ id: "1", title: "Bloom FAQ", filename: "faq.md", heading: "Prices", excerpt: "Cleaning costs Rs 1,500." }],
+        attachments: [], safety: [{ kind: "injection", created_at: "" }], calls: [], costUsd: 0.002,
+      }],
+      "PATCH /api/app/leads/l1": [200, {}],
+    });
+    navigate(`/app/leads/${id}`);
+    render(<DashboardApp />);
+    expect(await screen.findByText("How much is cleaning?")).toBeTruthy();
+    expect(screen.getByText("Cleaning costs Rs 1,500.")).toBeTruthy();
+    expect(screen.getByText("Tried to change the assistant's rules")).toBeTruthy();
+    fireEvent.change(screen.getByLabelText("budget"), { target: { value: "3 lakh" } });
+    fireEvent.click(screen.getByText("Save corrections"));
+    await screen.findByText(/Saved as a correction/);
+    const patch = fn.mock.calls.find((c) => (c[1] as RequestInit | undefined)?.method === "PATCH")!;
+    expect(JSON.parse(String((patch[1] as RequestInit).body))).toEqual({ feedback: "bad", corrections: { budget: "3 lakh" } });
+  });
+});
